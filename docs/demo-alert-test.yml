@@ -1,0 +1,38 @@
+# =============================================================================
+# demo-alert-test.yml - a FAST, deterministic alert demo.
+# WHY: you can prove an alert rule fires in seconds, with no Dell servers,
+#      no waiting 5 minutes, and no risk to the live stack.
+#
+# RUN (on the Linux monitoring host, from the repo root):
+#   docker run --rm -v "$PWD/config:/config" -v "$PWD/docs:/docs" \
+#     prom/prometheus:v2.53.0 promtool test rules /docs/demo-alert-test.yml
+#
+# WHAT IT DOES: feeds fake "up" values (UP, UP, then DOWN) into the real
+#               alerts.yml and checks that ServerDown fires after "for: 1m".
+# =============================================================================
+rule_files:
+  - /config/prometheus/rules/alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # t=0 up, t=1 up, then down from t=2 onwards
+      - series: 'up{instance="dell-prod-1:9100",job="node"}'
+        values: '1x2 0x10'
+
+    alert_rule_test:
+      # at t=2 the target goes down; the "for: 1m" timer fires at the NEXT
+      # evaluation (t=4m in promtool's timeline view)
+      - eval_time: 4m
+        alertname: ServerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: infra
+              instance: dell-prod-1:9100
+              job: node
+            exp_annotations:
+              summary: 'dell-prod-1:9100 is DOWN'
+              description: 'Prometheus could not scrape node on dell-prod-1:9100 for 1 minute. Check the host, the exporter and the firewall.'

@@ -6,7 +6,8 @@ Everything runs on **your own Linux servers** with Docker Engine + Compose. No c
 
 ---
 
-## 1. What we monitor
+## 1. What we monitorakshmodi0-cloud
+
 
 | Source | Agent | Port | What you learn |
 |---|---|---|---|
@@ -80,6 +81,32 @@ secrets/                         local secret files (git-ignored)
 - Docker Engine + Compose plugin: `curl -fsSL https://get.docker.com | sh`.
 - SSH key access from your admin machine to every server.
 - DNS or `/etc/hosts` entries: `grafana.lan`, `prometheus.lan`, `alertmanager.lan` → monitoring IP.
+
+### Ubuntu Server notes — yes, it works
+
+Every component is distro-independent: the same Docker images and the same
+`node_exporter` Linux binary run on Ubuntu, Debian, RHEL, CentOS and Rocky.
+Only four small things are Ubuntu-specific:
+
+```bash
+# 1. Docker Engine + Compose plugin (NOT Docker Desktop)
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER      # log out and back in afterwards
+
+# 2. Tools used by bootstrap.sh and by the Ansible control node
+sudo apt update
+sudo apt install -y apache2-utils openssl python3 ansible
+
+# 3. Ubuntu's default SSH user is usually "ubuntu", not "ops".
+#    Edit ansible/inventory.ini -> ansible_user=ubuntu
+#    Give that user passwordless sudo, OR run the playbook with --ask-become-pass
+
+# 4. Firewall: use ufw (commands are in section 5 below)
+```
+
+The `node_exporter` systemd unit works unchanged on Ubuntu 20.04/22.04/24.04
+(`/usr/sbin/nologin` and `ProtectSystem=strict` are both supported). Gitea's
+`1000:1000` user also matches Ubuntu's first created user.
 
 ### Steps
 ```bash

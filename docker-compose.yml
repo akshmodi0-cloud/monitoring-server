@@ -1,0 +1,197 @@
+# =============================================================================
+# docker-compose.yml - the monitoring stack
+#
+# WHY: ONE file describes every container. "docker compose up -d" builds the
+#      exact same stack on any Linux host - no manual steps to forget.
+#
+# Run this on the LINUX monitoring host (not on the Windows desktop).
+# Docker Engine + Compose plugin only. Docker Desktop is NOT needed (and is
+# paid for commercial use).
+#
+# Licenses of images used here:
+#   prom/prometheus     -> Apache-2.0 (free)
+#   prom/node-exporter  -> Apache-2.0 (free)
+#
+# NOTE: no "version:" key. Modern Docker Compose ignores it; old tutorials
+#       still show "version: '3'".
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. PROMETHEUS - pulls metrics every 15s, stores them, checks alert rules.
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.53.0     # pin a version: no surprise upgrades
+    container_name: prometheus
+    restart: unless-stopped            # come back after a reboot or a crash
+    user: "65534:65534"                # uid/gid "nobody" - never run as root
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --web.enable-lifecycle        # enables POST /-/reload for CI (Phase 6)
+      - --web.external-url=https://prometheus.lan/   # correct links behind the proxy
+    volumes:
+      # :ro = read-only. Nobody (not even Prometheus) can edit its own config.
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/prometheus/rules:/etc/prometheus/rules:ro
+      # Named volume = metrics survive "docker compose down" and container rebuilds.
+      - prometheus_data:/prometheus
+    ports:
+      # 127.0.0.1 = reachable only from the monitoring host itself.
+      # Phase 6 puts an auth+TLS reverse proxy in front for remote access.
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    networks:
+      - monitoring
+    depends_on:
+      - node-exporter-local            # start the first target first
+
+  # ---------------------------------------------------------------------------
+  # 2. NODE_EXPORTER (on the monitoring host itself)
+  #    This is our first target to practise with. The 3 real Dell servers get
+  #    node_exporter installed as a systemd service by Ansible in Phase 5.
+  # ---------------------------------------------------------------------------
+  node-exporter-local:
+    image: prom/node-exporter:v1.8.1
+    container_name: node-exporter-local
+    restart: unless-stopped
+    user: "65534:65534"
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host
+      # Skip container overlay mounts - they are huge and misleading.
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/containers/.+)($|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      # rslave = also see filesystems mounted later on the host.
+      - /:/host:ro,rslave
+    ports:
+      - "127.0.0.1:${NODE_EXPORTER_PORT:-9100}:9100"
+    networks:
+      - monitoring
+
+  # ---------------------------------------------------------------------------
+  # 3. GRAFANA OSS - dashboards from Prometheus (metrics) and Loki (logs).
+  #    License: AGPL-3.0. Grafana Cloud / Enterprise are paid - NOT used here.
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana-oss:10.4.0
+    container_name: grafana
+    restart: unless-stopped
+    user: "472:472"                # the "grafana" user in the official image
+    environment:
+      # The ? means Compose REFUSES to start if you forgot to set a real value.
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?ERROR: set GRAFANA_ADMIN_PASSWORD in .env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./config/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/provisioning/dashboards/json:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana       # users, settings survive restarts
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+      - loki
+
+  # ---------------------------------------------------------------------------
+  # 4. LOKI - stores logs cheaply (AGPL-3.0, free).
+  # ---------------------------------------------------------------------------
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./config/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"
+    networks:
+      - monitoring
+
+  # ---------------------------------------------------------------------------
+  # 5. PROMTAIL - ships logs to Loki. On real servers install it separately.
+  #    It reads the Docker socket: powerful, so Phase 6 will harden this.
+  # ---------------------------------------------------------------------------
+  promtail:
+    image: grafana/promtail:2.9.0
+    container_name: promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ./config/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_positions:/tmp       # remember where it stopped reading
+    networks:
+      - monitoring
+    depends_on:
+      - loki
+
+  # ---------------------------------------------------------------------------
+  # 6. ALERTMANAGER - groups alerts and sends email / optional ntfy.
+  #    License: Apache-2.0 (free).
+  #    SMTP password comes from a Docker secret FILE - never from Git.
+  # ---------------------------------------------------------------------------
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alertmanager
+    restart: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=https://alertmanager.lan/
+    volumes:
+      - ./config/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager      # silences + notification state
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
+    networks:
+      - monitoring
+    secrets:
+      - smtp_password            # mounted at /run/secrets/smtp_password
+
+  # ---------------------------------------------------------------------------
+  # 7. NGINX reverse proxy - the ONLY port exposed to your LAN.
+  #    TLS + basic auth in front of Grafana, Prometheus and Alertmanager.
+  #    License: NGINX Open Source = free BSD-style. NGINX Plus = paid, not used.
+  # ---------------------------------------------------------------------------
+  nginx-proxy:
+    image: nginx:1.25-alpine
+    container_name: nginx-proxy
+    restart: unless-stopped
+    volumes:
+      - ./config/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./config/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./config/nginx/certs:/etc/nginx/certs:ro
+      - ./config/nginx/auth:/etc/nginx/auth:ro
+    ports:
+      - "${HTTPS_PORT:-443}:443"
+    networks:
+      - monitoring
+    depends_on:
+      - grafana
+      - prometheus
+      - alertmanager
+
+networks:
+  monitoring:
+    driver: bridge      # private network; containers find each other by name
+
+volumes:
+  prometheus_data:      # the time-series database lives here
+  grafana_data:         # Grafana users and settings
+  loki_data:            # log chunks and index
+  promtail_positions:   # read offsets
+  alertmanager_data:    # notification state and silences
+
+# Secrets are tiny files kept OUT of Git. Create the real one with:
+#   cp secrets/smtp_password.example secrets/smtp_password
+secrets:
+  smtp_password:
+    file: ./secrets/smtp_password

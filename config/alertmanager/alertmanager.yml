@@ -1,0 +1,80 @@
+# =============================================================================
+# alertmanager.yml - WHO gets notified and HOW.
+#
+# Prometheus decides "this rule is firing". Alertmanager decides:
+#   - group several alerts into one email (less noise)
+#   - wait a moment before sending (avoid flapping)
+#   - repeat reminders every N hours
+#   - silence one alert when a more important one is already firing
+#
+# IMPORTANT: Alertmanager does NOT expand ${VAR} inside this file.
+#            So the SMTP password is read from a mounted SECRET FILE:
+#            /run/secrets/smtp_password  (see docker-compose.yml).
+#            Edit only the non-secret values below marked "EDIT ME".
+# License: Apache-2.0 (free).
+# =============================================================================
+
+global:
+  resolve_timeout: 5m            # consider an alert resolved after 5m of no data
+  smtp_smarthost: 'smtp.example.com:587'        # EDIT ME: your SMTP relay
+  smtp_from: 'monitoring@example.com'           # EDIT ME: sender address
+  smtp_auth_username: 'monitoring@example.com'  # EDIT ME (remove if no auth)
+  smtp_auth_password_file: /run/secrets/smtp_password
+  smtp_require_tls: true          # STARTTLS; use false only for a local relay
+
+# -----------------------------------------------------------------------------
+# The root route catches everything. Child routes are checked top to bottom.
+# -----------------------------------------------------------------------------
+route:
+  group_by: ['alertname', 'instance']  # one email per alert type per server
+  group_wait: 30s                     # collect related alerts for 30s first
+  group_interval: 5m                  # wait before notifying about new alerts in a group
+  repeat_interval: 4h                 # reminder every 4h while still firing
+  receiver: email
+
+  routes:
+    # Critical alerts go out faster and repeat every hour.
+    - matchers:
+        - 'severity="critical"'
+      receiver: email
+      group_wait: 10s
+      repeat_interval: 1h
+
+    # OPTIONAL: ntfy (self-hosted push notifications).
+    # Uncomment BOTH this block and the "ntfy" receiver below once ntfy runs.
+    # A direct webhook works but shows the raw JSON. For pretty messages add
+    # a small open-source bridge such as xenrox/ntfy-alertmanager (Apache/MIT -
+    # check its LICENSE) and point this url at the bridge instead.
+    # - matchers:
+    #     - 'alertname=~"Proxy5xxRateHigh|FailedUploadsIncreasing"'
+    #   receiver: ntfy
+    #   continue: true                  # also send the email
+
+receivers:
+  - name: email
+    email_configs:
+      - to: 'you@example.com'          # EDIT ME: where alerts should arrive
+        send_resolved: true            # also send a "problem solved" mail
+
+  # OPTIONAL ntfy receiver - uncomment together with the route above.
+  # - name: ntfy
+  #   webhook_configs:
+  #     - url: 'http://ntfy:80/monitoring'
+  #       send_resolved: true
+
+# -----------------------------------------------------------------------------
+# Inhibition = "do not shout about small problems when a big one is active".
+# Example: if a whole server is down, do not also email "CPU high" for it.
+# -----------------------------------------------------------------------------
+inhibit_rules:
+  - source_matchers:
+      - 'alertname="ServerDown"'
+    target_matchers:
+      - 'severity=~"warning|critical"'
+    equal: ['instance']
+
+  - source_matchers:
+      - 'severity="critical"'
+    target_matchers:
+      - 'severity="warning"'
+    equal: ['instance']

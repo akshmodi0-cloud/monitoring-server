@@ -1,0 +1,15 @@
+---
+# =============================================================================
+# site.yml - the main playbook. Run it with:
+#   cd ansible && ansible-playbook -i inventory.ini site.yml
+#
+# WHY a role: the "how to install node_exporter" logic is packaged once and can
+# be reused for servers, proxies or new machines added later.
+# "become: true" = run tasks as root via sudo (needed to write /etc and /opt).
+# =============================================================================
+
+- name: Install and configure node_exporter on every monitored Linux host
+  hosts: monitored
+  become: true
+  roles:
+    - role: node_exporter

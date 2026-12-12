@@ -1,0 +1,17 @@
+# =============================================================================
+# Dashboard provider - tells Grafana to auto-load JSON files from a folder.
+# WHY: dashboards become version-controlled files. Change JSON in Git ->
+#      Grafana picks it up within 10 seconds (no copy/paste in the browser).
+# =============================================================================
+apiVersion: 1
+
+providers:
+  - name: monitoring-dashboards
+    orgId: 1
+    folder: Monitoring          # all our dashboards land in this folder
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: false       # edit the JSON in Git, not in the UI
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,52 @@
+---
+# =============================================================================
+# tasks/main.yml - the exact steps to install node_exporter.
+# WHY idempotent modules (user, get_url, template, systemd): running the
+# playbook 10 times gives the same result as running it once.
+# =============================================================================
+
+- name: Create a system user with no login shell
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Download the official open-source release (Apache-2.0)
+  ansible.builtin.get_url:
+    url: "{{ node_exporter_download_url }}"
+    dest: "{{ node_exporter_tarball_dir }}/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz"
+    mode: "0644"
+
+- name: Extract it into /opt
+  ansible.builtin.unarchive:
+    src: "{{ node_exporter_tarball_dir }}/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz"
+    dest: /opt
+    remote_src: true
+    creates: "/opt/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}/node_exporter"
+
+- name: Point /opt/node_exporter at the current version
+  ansible.builtin.file:
+    src: "/opt/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}"
+    dest: "{{ node_exporter_install_dir }}"
+    state: link
+    force: true
+
+- name: Install the systemd unit file
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart node_exporter     # only restart if the file actually changed
+
+- name: Enable and start node_exporter
+  ansible.builtin.systemd:
+    name: node_exporter
+    daemon_reload: true
+    enabled: true
+    state: started
+
+# NOTE: firewall rules (port 9100 from the monitoring host only) are handled
+# in Phase 6, because each server may use firewalld, ufw or a hardware firewall.

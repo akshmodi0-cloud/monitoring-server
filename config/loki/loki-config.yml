@@ -1,0 +1,41 @@
+# =============================================================================
+# loki-config.yml - single-node Loki for log storage.
+# WHY: Loki indexes only labels (job, container), not every word. That makes it
+#      much cheaper than a full text search engine for terabyte-scale logs.
+# License: Grafana Loki = AGPL-3.0 (free, self-hosted).
+# For production replace "inmemory" ring with a real KV store; one node is fine
+# to start. Keep retention short - logs grow fast.
+# =============================================================================
+auth_enabled: false            # Loki is only reachable inside Docker network
+
+server:
+  http_listen_port: 3100
+
+common:
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2020-10-24
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h             # one index per day
+
+limits_config:
+  retention_period: 168h        # keep 7 days of logs
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true       # actually delete logs older than retention

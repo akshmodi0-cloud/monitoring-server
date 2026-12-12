@@ -1,0 +1,53 @@
+{
+  "uid": "upload-throughput",
+  "title": "01 - Upload Throughput",
+  "description": "Upload speed. Panels 1-2 need the upload app to expose upload_bytes_total and upload_requests_total. Panel 3 works with node_exporter today.",
+  "tags": ["monitoring", "uploads"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Upload bytes/sec (needs app metric)",
+      "description": "Add a counter upload_bytes_total to your upload service.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(upload_bytes_total[5m]))", "legendFormat": "bytes/s" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Bps", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Successful uploads/sec (needs app metric)",
+      "description": "Counter upload_requests_total{status=\"success\"}.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(upload_requests_total{status=\"success\"}[5m]))", "legendFormat": "uploads/s" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Network IN - available now (proxy for upload traffic)",
+      "description": "From node_exporter. Includes all traffic, not only uploads - useful until the app metric exists.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*|cni.*\"}[5m])) * 8", "legendFormat": "network in" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    }
+  ]
+}

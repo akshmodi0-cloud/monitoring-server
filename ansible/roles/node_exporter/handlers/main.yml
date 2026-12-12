@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# handlers/main.yml - actions that run ONLY when a task says "changed".
+# WHY: without handlers, every playbook run would restart the exporter and
+#      create a small gap in your metrics for no reason.
+# =============================================================================
+
+- name: restart node_exporter
+  ansible.builtin.systemd:
+    name: node_exporter
+    state: restarted

@@ -1,0 +1,132 @@
+# =============================================================================
+# alerts.yml - the 9 alert rules you asked for.
+#
+# WHY rules live in a file: CI can check them with "promtool check rules"
+# BEFORE they are deployed. A typo here must never break the running server.
+#
+# "for: 5m" means the condition must stay true for 5 minutes before firing.
+# That stops one-second spikes from waking you up at 3 a.m.
+#
+# NOTE: rules for metrics that do not exist yet simply never fire. That is
+# expected until the app / postgres_exporter / nginx exporter are installed.
+# =============================================================================
+
+groups:
+  - name: infrastructure
+    rules:
+
+      # ---- 1. SERVER DOWN ---------------------------------------------------
+      # up == 0 means Prometheus could not reach the exporter.
+      - alert: ServerDown
+        expr: 'up{job=~"node|nginx|postgres|promtail"} == 0'
+        for: 1m
+        labels:
+          severity: critical
+          team: infra
+        annotations:
+          summary: '{{ $labels.instance }} is DOWN'
+          description: 'Prometheus could not scrape {{ $labels.job }} on {{ $labels.instance }} for 1 minute. Check the host, the exporter and the firewall.'
+
+      # ---- 2. CPU ABOVE 85% FOR 5 MINUTES ----------------------------------
+      # 100 minus idle% = busy%. avg by(instance) handles many CPU cores.
+      - alert: HighCPU
+        expr: '(100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 85'
+        for: 5m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: 'High CPU on {{ $labels.instance }}'
+          description: 'CPU has been above 85% for 5 minutes (now {{ $value | printf "%.1f" }}%).'
+
+      # ---- 3. MEMORY ABOVE 90% ---------------------------------------------
+      # MemAvailable is the honest number (includes reclaimable cache).
+      - alert: HighMemory
+        expr: '(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 90'
+        for: 5m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: 'High memory on {{ $labels.instance }}'
+          description: 'Memory usage is {{ $value | printf "%.1f" }}% (above 90%) for 5 minutes.'
+
+      # ---- 4. DISK ABOVE 80% ------------------------------------------------
+      # Only real filesystems; skip tmpfs/overlay/boot.
+      - alert: HighDiskUsage
+        expr: '(100 * (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs",mountpoint!~"/boot|/proc|/sys|/dev"} / node_filesystem_size_bytes{fstype=~"ext4|xfs",mountpoint!~"/boot|/proc|/sys|/dev"})) > 80'
+        for: 5m
+        labels:
+          severity: warning
+          team: storage
+        annotations:
+          summary: 'Disk above 80% on {{ $labels.instance }}'
+          description: 'Mount {{ $labels.mountpoint }} is {{ $value | printf "%.1f" }}% full. Check large binary files.'
+
+      # ---- 5. DISK I/O LATENCY HIGH ----------------------------------------
+      # milliseconds spent per completed read/write. clamp_min avoids /0.
+      - alert: DiskIOLatencyHigh
+        expr: '((1000 * rate(node_disk_read_time_seconds_total[5m]) / clamp_min(rate(node_disk_reads_completed_total[5m]), 0.001)) > 50) or ((1000 * rate(node_disk_write_time_seconds_total[5m]) / clamp_min(rate(node_disk_writes_completed_total[5m]), 0.001)) > 50)'
+        for: 5m
+        labels:
+          severity: warning
+          team: storage
+        annotations:
+          summary: 'Slow disk I/O on {{ $labels.instance }}'
+          description: 'Disk read/write latency is above 50 ms for 5 minutes. Users will feel slow uploads.'
+
+      # ---- 6. NETWORK SATURATION -------------------------------------------
+      # Uses the NIC link speed reported by node_exporter (bytes/sec).
+      # If node_network_speed_bytes is missing (virtual NIC), this rule will
+      # not fire - the network traffic dashboard still shows the rate.
+      - alert: NetworkSaturation
+        expr: '(sum by(instance,device) (rate(node_network_receive_bytes_total{device!~"lo|veth.*|docker.*|cni.*"}[5m]))) > (0.9 * node_network_speed_bytes{device!~"lo|veth.*|docker.*|cni.*"})'
+        for: 5m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: 'Network saturated on {{ $labels.instance }} / {{ $labels.device }}'
+          description: 'Receive traffic is above 90% of the NIC link speed for 5 minutes.'
+
+  - name: applications
+    rules:
+
+      # ---- 7. PROXY 5xx RATE HIGH ------------------------------------------
+      # Promtail turns "status=5xx" log lines into nginx_5xx_total (see
+      # promtail-config.yml). Prometheus can only use PromQL, NOT LogQL,
+      # so this conversion is how a LOG-based alert reaches Alertmanager.
+      - alert: Proxy5xxRateHigh
+        expr: 'sum(rate(nginx_5xx_total[5m])) > 1'
+        for: 2m
+        labels:
+          severity: critical
+          team: infra
+        annotations:
+          summary: 'Nginx returning 5xx errors'
+          description: 'More than 1 server error per second for 2 minutes. Check the Nginx access logs in Loki.'
+
+      # ---- 8. FAILED UPLOADS INCREASING ------------------------------------
+      # Needs the app counter upload_requests_total{status="failed"}.
+      - alert: FailedUploadsIncreasing
+        expr: 'sum(increase(upload_requests_total{status="failed"}[10m])) > 10'
+        for: 2m
+        labels:
+          severity: warning
+          team: storage
+        annotations:
+          summary: 'Failed uploads increasing'
+          description: 'More than 10 uploads failed in the last 10 minutes. Check the storage server and the upload app logs.'
+
+      # ---- 9. DATABASE DOWN ------------------------------------------------
+      # up{job="postgres"} = machine/exporter unreachable;
+      # pg_up = exporter reachable but PostgreSQL refusing connections.
+      - alert: DatabaseDown
+        expr: '(up{job="postgres"} == 0) or (pg_up == 0)'
+        for: 1m
+        labels:
+          severity: critical
+          team: database
+        annotations:
+          summary: 'PostgreSQL is DOWN'
+          description: 'Prometheus cannot reach PostgreSQL (or pg_up == 0). Metadata for uploads is unavailable.'

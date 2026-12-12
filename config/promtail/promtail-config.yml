@@ -1,0 +1,60 @@
+# =============================================================================
+# promtail-config.yml - ships logs to Loki.
+# WHY: this container watches Docker logs on the monitoring host. On the real
+#      Nginx proxies and Dell servers we install Promtail with Ansible/Compose
+#      later and point it at /var/log/nginx/*.log and /var/log/syslog.
+# License: Grafana Promtail = AGPL-3.0 (free). Apache-2.0 alternative: Alloy.
+# NOTE: reading /var/run/docker.sock is powerful (near-root). Phase 6 hardens it.
+# =============================================================================
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml  # remembers how far it has read
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s     # notice new containers quickly
+    relabel_configs:
+      # Add a "container" label so we can filter logs per service.
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/(.*)'
+        target_label: 'container'
+      - source_labels: ['__meta_docker_container_log_stream']
+        target_label: 'stream'
+      - target_label: 'job'
+        replacement: 'docker'
+    # Turn log lines into a Prometheus counter. Prometheus rules cannot read
+    # logs directly (no LogQL), so Promtail does the translation for us.
+    pipeline_stages:
+      - match:
+          selector: '{container=~".*nginx.*"}'
+          stages:
+            # Extract status=500 from the log_format we set in Phase 3.
+            - regex:
+                expression: 'status=(?P<status>[0-9]{3})'
+            # Only count 5xx lines.
+            - match:
+                selector: '{status=~"5[0-9][0-9]"}'
+                stages:
+                  - metrics:
+                      nginx_5xx_total:
+                        type: Counter
+                        description: 'Number of 5xx responses seen in Nginx access logs'
+                        source: status
+                        config:
+                          action: inc
+
+  # Example for the proxies (add when Promtail runs on those hosts):
+  # - job_name: nginx
+  #   static_configs:
+  #     - targets: [localhost]
+  #       labels:
+  #         job: nginx
+  #         __path__: /var/log/nginx/access.log

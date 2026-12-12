@@ -1,0 +1,83 @@
+# =============================================================================
+# ci/compose.ci.yml - the self-hosted CI stack: Gitea + Woodpecker + registry.
+# WHY separate from the main compose file? Monitoring should keep working even
+#     if you are rebuilding CI. Run it with:
+#       cp ci/.env.example ci/.env      (then fill in the OAuth values)
+#       docker compose -f ci/compose.ci.yml --env-file ci/.env up -d
+#
+# Licenses: Gitea = MIT, Woodpecker = Apache-2.0, registry:2 = Apache-2.0.
+# All free. No cloud CI, no paid plans.
+# =============================================================================
+services:
+  # ---- Git server: stores our config files ---------------------------------
+  gitea:
+    image: gitea/gitea:1.22.1
+    container_name: gitea
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__database__DB_TYPE: sqlite3   # fine to start; switch to PostgreSQL later
+      GITEA__server__ROOT_URL: "http://127.0.0.1:3001/"
+      GITEA__server__SSH_DOMAIN: "127.0.0.1"
+    volumes:
+      - gitea_data:/data                 # repos survive container rebuilds
+    ports:
+      - "127.0.0.1:3001:3000"            # web UI
+      - "127.0.0.1:2222:22"              # git over SSH
+    networks: [ci]
+
+  # ---- Woodpecker server: schedules pipelines ------------------------------
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:v2.8.0
+    container_name: woodpecker-server
+    restart: unless-stopped
+    environment:
+      WOODPECKER_HOST: "http://127.0.0.1:8000"
+      WOODPECKER_GITEA: "true"           # use our own Gitea as the forge
+      WOODPECKER_GITEA_URL: "http://gitea:3000"
+      # These come from a Gitea OAuth app - never hardcode them here.
+      WOODPECKER_GITEA_CLIENT: "${WOODPECKER_GITEA_CLIENT:?set in ci/.env}"
+      WOODPECKER_GITEA_SECRET: "${WOODPECKER_GITEA_SECRET:?set in ci/.env}"
+      WOODPECKER_AGENT_SECRET: "${WOODPECKER_AGENT_SECRET:?set in ci/.env}"
+    volumes:
+      - woodpecker_server_data:/var/lib/woodpecker
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [ci]
+    depends_on: [gitea]
+
+  # ---- Woodpecker agent: EXECUTES the steps on this host -------------------
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:v2.8.0
+    container_name: woodpecker-agent
+    restart: unless-stopped
+    environment:
+      WOODPECKER_SERVER: "woodpecker-server:9000"
+      WOODPECKER_AGENT_SECRET: "${WOODPECKER_AGENT_SECRET:?set in ci/.env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # lets steps start containers
+    networks: [ci]
+    depends_on: [woodpecker-server]
+
+  # ---- Private Docker registry (free alternative to Docker Hub) ------------
+  # For a web UI + scanning use Harbor (Apache-2.0) instead later.
+  registry:
+    image: registry:2
+    container_name: registry
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - registry_ci_data:/var/lib/registry
+    networks: [ci]
+
+networks:
+  ci:
+    driver: bridge
+
+volumes:
+  gitea_data:
+  woodpecker_server_data:
+  registry_ci_data:

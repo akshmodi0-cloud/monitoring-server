@@ -1,0 +1,27 @@
+# =============================================================================
+# Datasources - where Grafana reads data from.
+# WHY: provisioning means you never click "Add data source" by hand. Rebuild
+#      the container on another machine and the datasources appear automatically.
+# "access: proxy" = Grafana fetches the data server-side; the browser never
+#                   talks to Prometheus/Loki directly (better for security).
+# =============================================================================
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus             # dashboards refer to this exact uid
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090 # Docker DNS name on the monitoring network
+    isDefault: true
+    editable: false             # config lives in Git, not in the UI
+    jsonData:
+      timeInterval: 15s         # matches scrape_interval
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: false
+    editable: false

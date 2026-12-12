@@ -1,0 +1,47 @@
+# =============================================================================
+# .woodpecker.yml - CI/CD pipeline (Woodpecker CI, Apache-2.0, self-hosted).
+# WHY: config changes are validated BEFORE they touch the running monitoring
+#      stack. A broken prometheus.yml must never take monitoring down.
+# This file must be at the REPOSITORY ROOT - that is where Woodpecker looks.
+#
+# Flow: validate Prometheus -> validate Alertmanager -> validate Compose -> deploy
+# =============================================================================
+
+steps:
+  # ---- 1. Check Prometheus config AND alert rules ---------------------------
+  - name: validate-prometheus
+    image: prom/prometheus:v2.53.0
+    commands:
+      - promtool check config config/prometheus/prometheus.yml
+      - promtool check rules config/prometheus/rules/alerts.yml
+
+  # ---- 2. Check Alertmanager config ----------------------------------------
+  - name: validate-alertmanager
+    image: prom/alertmanager:v0.27.0
+    commands:
+      - amtool check-config config/alertmanager/alertmanager.yml
+
+  # ---- 3. Check docker-compose.yml without starting containers --------------
+  - name: validate-compose
+    image: docker:26.1.0-cli
+    commands:
+      - docker compose config -q
+    depends_on:
+      - validate-prometheus
+      - validate-alertmanager
+
+  # ---- 4. Deploy: pull new images, recreate changed containers, reload ------
+  - name: deploy
+    image: docker:26.1.0-cli
+    volumes:
+      # The agent talks to the host's Docker Engine (Docker Desktop NOT used).
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - docker compose pull
+      - docker compose up -d --remove-orphans
+      # Reload Prometheus rules/config with NO restart = no metrics gap.
+      - docker compose exec -T prometheus wget -q -O /dev/null --post-data='' http://localhost:9090/-/reload
+    depends_on:
+      - validate-compose
+    when:
+      - event: [push, manual]

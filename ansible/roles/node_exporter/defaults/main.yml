@@ -1,0 +1,20 @@
+---
+# =============================================================================
+# defaults/main.yml - adjustable values for the role.
+# WHY: change a variable here, not in the tasks. That keeps the role reusable.
+# For real production, add a sha256 checksum to the download task.
+# =============================================================================
+
+node_exporter_version: "1.8.1"          # same version as docker-compose.yml
+node_exporter_arch: "amd64"             # use "arm64" for ARM machines
+node_exporter_user: "nodeexp"
+node_exporter_group: "nodeexp"
+node_exporter_port: 9100
+node_exporter_install_dir: "/opt/node_exporter"
+node_exporter_tarball_dir: "/tmp"
+
+node_exporter_download_url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz"
+
+# Extra flags if you need to exclude a disk, e.g.
+# node_exporter_extra_args: "--collector.filesystem.ignored-mount-points=^/mnt/backup"
+node_exporter_extra_args: ""

@@ -10,7 +10,7 @@ th{color:#8b949e}.ok{color:#3fb950;font-weight:bold}.note{background:#161b22;bor
 <h2>Prometheus</h2>
 <p>Health: <span class="ok">Prometheus Server is Healthy.</span></p>
 <p>Rules loaded: <b>9</b> - Proxy5xxRateHigh, FailedUploadsIncreasing, DatabaseDown, ServerDown, HighCPU, HighMemory, HighDiskUsage, DiskIOLatencyHigh, NetworkSaturation</p>
-<table><tr><th>Job</th><th>Endpoint</th><th>Health</th></tr><tr><td>node</td><td>http://127.0.0.1:9999/metrics</td><td>down</td></tr><tr><td>node</td><td>http://127.0.0.1:9100/metrics</td><td>up</td></tr><tr><td>prometheus</td><td>http://127.0.0.1:9090/metrics</td><td>up</td></tr></table>
+<table><tr><th>Job</th><th>Endpoint</th><th>Health</th></tr><tr><td>node</td><td>http://127.0.0.1:9100/metrics</td><td>up</td></tr><tr><td>node</td><td>http://127.0.0.1:9999/metrics</td><td>down</td></tr><tr><td>prometheus</td><td>http://127.0.0.1:9090/metrics</td><td>up</td></tr></table>
 <h2>Prometheus alerts</h2>
 <table><tr><th>Alert</th><th>State</th><th>Instance</th></tr><tr><td>ServerDown</td><td>firing</td><td>127.0.0.1:9999</td></tr></table>
 <h2>Alertmanager alerts</h2>
@@ -25,5 +25,5 @@ th{color:#8b949e}.ok{color:#3fb950;font-weight:bold}.note{background:#161b22;bor
 <p>Health: Grafana OSS 10.4.0</p>
 <p>Provisioned dashboards: 5 (upload throughput, failed uploads, storage disk, network traffic, proxy latency). Datasource: Prometheus.</p>
 <h2>docker compose ps</h2>
-<div class="note">Cannot be produced here: no Docker Engine, no WSL, virtualization disabled. On your Ubuntu Server run <code>docker compose ps</code>. Expected 7 containers Up: prometheus, node-exporter-local, grafana, loki, promtail, alertmanager, nginx-proxy.</div>
+<div class="note">Cannot be produced here: no Docker Engine, no WSL, virtualization disabled. On your Ubuntu Server run <code>docker compose ps</code>. Expected Up: prometheus, node-exporter-local, grafana, loki, promtail, alertmanager, nginx-proxy.</div>
 </div></body></html>

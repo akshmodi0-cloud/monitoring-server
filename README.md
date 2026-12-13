@@ -112,7 +112,7 @@ The `node_exporter` systemd unit works unchanged on Ubuntu 20.04/22.04/24.04
 
 | Where | Script | What it does |
 |---|---|---|
-| Ubuntu Server | `bash setup-linux.sh` | Installs Docker/Ansible, generates local secrets, starts all 8 containers, validates configs, runs the demo alert test. |
+| Ubuntu Server | `bash setup-linux.sh` | Installs Docker/Ansible, generates local secrets, starts all 7 containers, validates configs, runs the demo alert test. |
 | Windows / OpenCode | `powershell -ExecutionPolicy Bypass -File .\run-opencode.ps1` | Downloads the official free `promtool`/`amtool` binaries and validates every config locally. Add `-StartLocal` to open a temporary Prometheus UI at `http://127.0.0.1:9090`. |
 
 ### Steps

@@ -8,7 +8,7 @@ global:
   evaluation_interval: 15s    # check alert rules every 15 seconds
   scrape_timeout: 10s         # give up on a slow target after 10 seconds
   external_labels:
-    env: prod                 # labels added to EVERY metric (handy in alerts)
+    env: lab                  # labels added to EVERY metric (handy in alerts)
     site: dell-lab
 
 # -----------------------------------------------------------------------------

@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Live Monitoring Demo</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:Segoe UI,Arial,sans-serif;margin:0;padding:30px}
+.wrap{max-width:1000px;margin:auto}h1{color:#58a6ff}h2{border-bottom:1px solid #30363d;padding-bottom:6px;margin-top:30px}
+table{border-collapse:collapse;width:100%;background:#161b22}th,td{border:1px solid #30363d;padding:8px 12px;text-align:left}
+th{color:#8b949e}.ok{color:#3fb950;font-weight:bold}.note{background:#161b22;border-left:4px solid #58a6ff;padding:12px}
+</style></head><body><div class="wrap">
+<h1>Live Monitoring Demo - captured from running services</h1>
+<div class="note">Prometheus, Alertmanager and Grafana run as native free binaries here with a Python mock exporter. Docker is NOT installed on this Windows machine, so the 8-container Compose stack is not running.</div>
+<h2>Prometheus</h2>
+<p>Health: <span class="ok">Prometheus Server is Healthy.</span></p>
+<p>Rules loaded: <b>9</b> - Proxy5xxRateHigh, FailedUploadsIncreasing, DatabaseDown, ServerDown, HighCPU, HighMemory, HighDiskUsage, DiskIOLatencyHigh, NetworkSaturation</p>
+<table><tr><th>Job</th><th>Endpoint</th><th>Health</th></tr><tr><td>node</td><td>http://127.0.0.1:9999/metrics</td><td>down</td></tr><tr><td>node</td><td>http://127.0.0.1:9100/metrics</td><td>up</td></tr><tr><td>prometheus</td><td>http://127.0.0.1:9090/metrics</td><td>up</td></tr></table>
+<h2>Prometheus alerts</h2>
+<table><tr><th>Alert</th><th>State</th><th>Instance</th></tr><tr><td>ServerDown</td><td>firing</td><td>127.0.0.1:9999</td></tr></table>
+<h2>Alertmanager alerts</h2>
+<table><tr><th>Alert</th><th>State</th><th>Instance</th></tr><tr><td>ServerDown</td><td>active</td><td>127.0.0.1:9999</td></tr></table>
+<h2>CI gate - intentionally broken rule</h2>
+<pre>FILE: config/prometheus/rules/alerts.yml with "for: 5m" changed to "for: 5x"
+ Checking alerts-broken.yml
+   FAILED:
+ alerts-broken.yml: unknown unit "x" in duration "5x"
+ promtool exit code: 1  => pipeline STOPS, no deploy</pre>
+<h2>Grafana</h2>
+<p>Health: Grafana OSS 10.4.0</p>
+<p>Provisioned dashboards: 5 (upload throughput, failed uploads, storage disk, network traffic, proxy latency). Datasource: Prometheus.</p>
+<h2>docker compose ps</h2>
+<div class="note">Cannot be produced here: no Docker Engine, no WSL, virtualization disabled. On your Ubuntu Server run <code>docker compose ps</code>. Expected Up: prometheus, node-exporter-local, grafana, loki, promtail, alertmanager, nginx-proxy.</div>
+</div></body></html>

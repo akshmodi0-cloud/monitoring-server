@@ -65,7 +65,41 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <tr><td>Synthetic alert</td><td><code>promtool test rules</code></td><td class="pass">PASS — ServerDown fires after for:1m</td></tr>
   </table>
 
-  <h2>3. The 9 alerts</h2>
+  <h2>3. Server names, roles and traffic flow</h2>
+  <p>Every scrape job adds labels. <code>instance</code> is the address Prometheus calls;
+  <code>name</code> is the friendly server name; <code>role</code> tells you what the machine does.</p>
+  <table>
+    <tr><th>Name</th><th>Address</th><th>Role</th><th>What it does</th></tr>
+    <tr><td>dell-storage</td><td>10.0.0.11</td><td><code>server</code></td><td>Stores the large binary files + PostgreSQL metadata (port 9187)</td></tr>
+    <tr><td>dell-prod-1</td><td>10.0.0.12</td><td><code>server</code></td><td>Production application server (node_exporter :9100)</td></tr>
+    <tr><td>dell-prod-2</td><td>10.0.0.13</td><td><code>server</code></td><td>Production application server (node_exporter :9100)</td></tr>
+    <tr><td>proxy-1</td><td>10.0.0.21</td><td><code>proxy</code></td><td>Nginx + Keepalived, nginx exporter :9113</td></tr>
+    <tr><td>proxy-2</td><td>10.0.0.22</td><td><code>proxy</code></td><td>Nginx + Keepalived, nginx exporter :9113</td></tr>
+    <tr><td>VIP (virtual IP)</td><td>10.0.0.100</td><td><code>keepalived</code></td><td>Floating IP in front of the two proxies</td></tr>
+  </table>
+<pre>
+  users / upload clients
+          │
+          ▼
+  Keepalived VIP 10.0.0.100
+      │            │
+      ▼            ▼
+ proxy-1        proxy-2       &lt;-- role="proxy" (Nginx + stub_status :9113)
+      │            │
+      └────┬───────┘
+           ▼
+   dell-storage / dell-prod-1 / dell-prod-2   &lt;-- role="server" (node_exporter :9100)
+           │
+           ▼
+   PostgreSQL on dell-storage  &lt;-- role="database" (postgres_exporter :9187)
+</pre>
+  <p>To see who talks to whom, the Nginx access log records
+  <code>$remote_addr</code> (client) and <code>$upstream_addr</code> (the backend the proxy chose).
+  Promtail ships those lines to Loki, so you can search
+  <code>{job="nginx"} | regexp "upstream=(?P&lt;upstream&gt;[^ ]+)"</code> and see
+  "client → proxy → backend".</p>
+
+  <h2>4. The 9 alerts</h2>
   <table>
     <tr><th>Alert</th><th>Condition</th><th>For</th></tr>
     <tr><td>ServerDown</td><td>up == 0</td><td>1m</td></tr>
@@ -79,7 +113,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <tr><td>DatabaseDown</td><td>pg_up == 0 / up == 0</td><td>1m</td></tr>
   </table>
 
-  <h2>4. Run it</h2>
+  <h2>5. Run it</h2>
 <pre># Ubuntu Server (full stack, 8 containers)
 bash setup-linux.sh
 
@@ -90,7 +124,7 @@ powershell -ExecutionPolicy Bypass -File .\run-opencode.ps1
 bash scripts/test-alert.sh
 </pre>
 
-  <h2>5. Web UIs (after running on Ubuntu)</h2>
+  <h2>6. Web UIs (after running on Ubuntu)</h2>
   <table>
     <tr><th>URL</th><th>Login</th></tr>
     <tr><td><code>https://grafana.lan</code></td><td>Nginx basic auth + Grafana admin</td></tr>

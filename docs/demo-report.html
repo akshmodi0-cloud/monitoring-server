@@ -11,11 +11,11 @@
   .wrap { max-width:1000px; margin:0 auto; padding:32px 20px 60px; }
   h1 { font-size:2rem; margin:0 0 4px; }
   .sub { color:var(--muted); margin-bottom:24px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:28px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:28px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
   .card b { display:block; font-size:1.5rem; color:var(--blue); }
   .card span { color:var(--muted); font-size:.85rem; }
-  h2 { border-bottom:1px solid var(--line); padding-bottom:8px; margin-top:32px; font-size:1.25rem; }
+  h2 { border-bottom:1px solid var(--line); padding-bottom:8px; margin-top:34px; font-size:1.25rem; }
   table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); font-size:.9rem; }
   th { color:var(--muted); font-weight:600; }
@@ -24,22 +24,27 @@
   code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
   a { color:var(--blue); }
   .note { background:#12261a; border:1px solid var(--green); border-radius:8px; padding:12px 16px; margin:16px 0; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+  .shot { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .shot img { width:100%; height:auto; border:1px solid var(--line); border-radius:4px; }
+  .shot p { color:var(--muted); font-size:.85rem; margin:8px 2px 2px; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <h1>Monitoring Server — Demo Report</h1>
-  <div class="sub">Built with 100% free open-source tools · <a href="https://github.com/akshmodi0-cloud/monitoring-server">github.com/akshmodi0-cloud/monitoring-server</a></div>
+  <div class="sub">Built with 100% free open-source tools · <a href="https://github.com/akshmodi0-cloud/monitoring-server">github.com/akshmodi0-cloud/monitoring-server</a> · environment label <code>env="lab"</code></div>
 
   <div class="cards">
     <div class="card"><b>9</b><span>alert rules loaded</span></div>
     <div class="card"><b>5</b><span>Grafana dashboards</span></div>
     <div class="card"><b>7</b><span>Docker containers (Ubuntu)</span></div>
     <div class="card"><b>0</b><span>validation failures</span></div>
+    <div class="card"><b>7</b><span>proof screenshots</span></div>
   </div>
 
-  <div class="note"><strong>Live status:</strong> The GitHub repository is public and up to date. The validation results below were produced by running the real Prometheus/Alertmanager tools on this machine.</div>
+  <div class="note"><strong>Live status:</strong> The GitHub repository is public and up to date. Validation, alerting and dashboard screenshots below were produced by running the real open-source tools on this machine with a small mock metrics exporter.</div>
 
   <h2>1. Architecture</h2>
 <pre>
@@ -61,11 +66,21 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <tr><th>Check</th><th>Command</th><th>Result</th></tr>
     <tr><td>Prometheus config</td><td><code>promtool check config</code></td><td class="pass">PASS — 1 rule file, valid syntax</td></tr>
     <tr><td>Alert rules</td><td><code>promtool check rules</code></td><td class="pass">PASS — 9 rules found</td></tr>
-    <tr><td>Alertmanager config</td><td><code>amtool check-config</code></td><td class="pass">PASS — route, 2 inhibit rules, 1 receiver</td></tr>
+    <tr><td>Alertmanager config</td><td><code>amtool check-config</code></td><td class="pass">PASS — route, 2 inhibition rules, 1 receiver</td></tr>
     <tr><td>Synthetic alert</td><td><code>promtool test rules</code></td><td class="pass">PASS — ServerDown fires after for:1m</td></tr>
+    <tr><td>CI gate (broken rule)</td><td><code>promtool check rules</code> on <code>for: 5x</code></td><td class="pass">FAILED as expected — exit 1, no deploy</td></tr>
   </table>
 
-  <h2>3. Server names, roles and traffic flow</h2>
+  <h2>3. Live proof captured</h2>
+  <table>
+    <tr><th>Check</th><th>Observed</th></tr>
+    <tr><td>Prometheus targets</td><td><code>node (1/2 up)</code> — one healthy exporter and one deliberately dead target to prove the alert</td></tr>
+    <tr><td>Prometheus alerts</td><td>9 rules loaded; <code>ServerDown (1 active)</code> — state FIRING</td></tr>
+    <tr><td>Alertmanager</td><td>Group <code>alertname="ServerDown"</code>, labels <code>env="lab"</code>, <code>severity="critical"</code>, <code>job="node"</code></td></tr>
+    <tr><td>Grafana</td><td>5 provisioned dashboards, Prometheus datasource, live graphs (network, disk, failed uploads, proxy requests)</td></tr>
+  </table>
+
+  <h2>4. Server names, roles and traffic flow</h2>
   <p>Every scrape job adds labels. <code>instance</code> is the address Prometheus calls;
   <code>name</code> is the friendly server name; <code>role</code> tells you what the machine does.</p>
   <table>
@@ -99,7 +114,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <code>{job="nginx"} | regexp "upstream=(?P&lt;upstream&gt;[^ ]+)"</code> and see
   "client → proxy → backend".</p>
 
-  <h2>4. The 9 alerts</h2>
+  <h2>5. The 9 alerts</h2>
   <table>
     <tr><th>Alert</th><th>Condition</th><th>For</th></tr>
     <tr><td>ServerDown</td><td>up == 0</td><td>1m</td></tr>
@@ -113,7 +128,18 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <tr><td>DatabaseDown</td><td>pg_up == 0 / up == 0</td><td>1m</td></tr>
   </table>
 
-  <h2>5. Run it</h2>
+  <h2>6. Proof screenshots</h2>
+  <div class="shots">
+    <div class="shot"><img src="grafana-network-traffic.png" alt="Grafana network traffic dashboard"><p>Grafana — 04 Network Traffic (IN/OUT bps)</p></div>
+    <div class="shot"><img src="grafana-storage-disk.png" alt="Grafana storage disk dashboard"><p>Grafana — 03 Storage Disk Usage (used % / free bytes)</p></div>
+    <div class="shot"><img src="grafana-failed-uploads.png" alt="Grafana failed uploads dashboard"><p>Grafana — 02 Failed Uploads (rate / 1 hour total)</p></div>
+    <div class="shot"><img src="grafana-proxy-latency.png" alt="Grafana proxy latency dashboard"><p>Grafana — 05 Proxy Latency &amp; 5xx (Requests/sec from exporter; Loki panels need the real stack)</p></div>
+    <div class="shot"><img src="prometheus-targets.png" alt="Prometheus targets"><p>Prometheus — Targets (node 1/2 up; one deliberately dead)</p></div>
+    <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (9 rules, ServerDown firing)</p></div>
+    <div class="shot"><img src="alertmanager-serverdown.png" alt="Alertmanager ServerDown"><p>Alertmanager — ServerDown with env="lab", severity critical</p></div>
+  </div>
+
+  <h2>7. Run it</h2>
 <pre># Ubuntu Server (full stack, 7 containers)
 bash setup-linux.sh
 
@@ -124,7 +150,7 @@ powershell -ExecutionPolicy Bypass -File .\run-opencode.ps1
 bash scripts/test-alert.sh
 </pre>
 
-  <h2>6. Web UIs (after running on Ubuntu)</h2>
+  <h2>8. Web UIs (after running on Ubuntu)</h2>
   <table>
     <tr><th>URL</th><th>Login</th></tr>
     <tr><td><code>https://grafana.lan</code></td><td>Nginx basic auth + Grafana admin</td></tr>

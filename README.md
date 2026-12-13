@@ -61,10 +61,11 @@ AGPL note: using Grafana/Loki unmodified on your own servers is free. If you mod
 .env.example                     sample env vars (copy to .env, never commit it)
 docker-compose.yml               the whole monitoring stack
 .woodpecker.yml / Jenkinsfile    CI pipeline (pick ONE)
-config/prometheus/               prometheus.yml + rules/alerts.yml (9 rules)
+config/prometheus/               prometheus.yml + rules/alerts.yml (10 rules)
 config/alertmanager/             routes, email, optional ntfy, inhibition
 config/grafana/                  grafana.ini + auto-provisioned datasources/dashboards
-config/loki/, config/promtail/   optional log stack
+config/loki/, config/promtail/   optional log stack (promtail-proxy.yml = Nginx proxies)
+config/nginx/proxy-access-log.conf  free Nginx log format for 5xx + p95 latency
 config/nginx/                    TLS + basic-auth reverse proxy (certs/ and auth/ are git-ignored)
 ansible/                         inventory + node_exporter role
 ci/                              Gitea + Woodpecker + registry:2 compose file

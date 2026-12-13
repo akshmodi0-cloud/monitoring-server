@@ -37,7 +37,7 @@
   <div class="sub">Built with 100% free open-source tools · <a href="https://github.com/akshmodi0-cloud/monitoring-server">github.com/akshmodi0-cloud/monitoring-server</a> · environment label <code>env="lab"</code></div>
 
   <div class="cards">
-    <div class="card"><b>9</b><span>alert rules loaded</span></div>
+    <div class="card"><b>10</b><span>alert rules loaded</span></div>
     <div class="card"><b>5</b><span>Grafana dashboards</span></div>
     <div class="card"><b>7</b><span>Docker containers (Ubuntu)</span></div>
     <div class="card"><b>0</b><span>validation failures</span></div>
@@ -65,7 +65,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <table>
     <tr><th>Check</th><th>Command</th><th>Result</th></tr>
     <tr><td>Prometheus config</td><td><code>promtool check config</code></td><td class="pass">PASS — 1 rule file, valid syntax</td></tr>
-    <tr><td>Alert rules</td><td><code>promtool check rules</code></td><td class="pass">PASS — 9 rules found</td></tr>
+    <tr><td>Alert rules</td><td><code>promtool check rules</code></td><td class="pass">PASS — 10 rules found</td></tr>
     <tr><td>Alertmanager config</td><td><code>amtool check-config</code></td><td class="pass">PASS — route, 2 inhibition rules, 1 receiver</td></tr>
     <tr><td>Synthetic alert</td><td><code>promtool test rules</code></td><td class="pass">PASS — ServerDown fires after for:1m</td></tr>
     <tr><td>CI gate (broken rule)</td><td><code>promtool check rules</code> on <code>for: 5x</code></td><td class="pass">FAILED as expected — exit 1, no deploy</td></tr>
@@ -75,7 +75,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <table>
     <tr><th>Check</th><th>Observed</th></tr>
     <tr><td>Prometheus targets</td><td><code>node (1/2 up)</code> — one healthy exporter and one deliberately dead target to prove the alert</td></tr>
-    <tr><td>Prometheus alerts</td><td>9 rules loaded; <code>ServerDown (1 active)</code> — state FIRING</td></tr>
+    <tr><td>Prometheus alerts</td><td>10 rules loaded; <code>ServerDown (1 active)</code> — state FIRING</td></tr>
     <tr><td>Alertmanager</td><td>Group <code>alertname="ServerDown"</code>, labels <code>env="lab"</code>, <code>severity="critical"</code>, <code>job="node"</code></td></tr>
     <tr><td>Grafana</td><td>5 provisioned dashboards, Prometheus datasource, live graphs (network, disk, failed uploads, proxy requests)</td></tr>
   </table>
@@ -114,7 +114,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <code>{job="nginx"} | regexp "upstream=(?P&lt;upstream&gt;[^ ]+)"</code> and see
   "client → proxy → backend".</p>
 
-  <h2>5. The 9 alerts</h2>
+  <h2>5. The 10 alerts</h2>
   <table>
     <tr><th>Alert</th><th>Condition</th><th>For</th></tr>
     <tr><td>ServerDown</td><td>up == 0</td><td>1m</td></tr>
@@ -126,6 +126,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <tr><td>Proxy5xxRateHigh</td><td>&gt; 1 5xx/s</td><td>2m</td></tr>
     <tr><td>FailedUploadsIncreasing</td><td>&gt; 10 in 10m</td><td>2m</td></tr>
     <tr><td>DatabaseDown</td><td>pg_up == 0 / up == 0</td><td>1m</td></tr>
+    <tr><td>ProxyLatencyHigh</td><td>p95 log latency &gt; 2s</td><td>5m</td></tr>
   </table>
 
   <h2>6. Proof screenshots</h2>
@@ -135,7 +136,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <div class="shot"><img src="grafana-failed-uploads.png" alt="Grafana failed uploads dashboard"><p>Grafana — 02 Failed Uploads (rate / 1 hour total)</p></div>
     <div class="shot"><img src="grafana-proxy-latency.png" alt="Grafana proxy latency dashboard"><p>Grafana — 05 Proxy Latency &amp; 5xx (Requests/sec from exporter; Loki panels need the real stack)</p></div>
     <div class="shot"><img src="prometheus-targets.png" alt="Prometheus targets"><p>Prometheus — Targets (node 1/2 up; one deliberately dead)</p></div>
-    <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (9 rules, ServerDown firing)</p></div>
+    <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (10 rules, ServerDown firing)</p></div>
     <div class="shot"><img src="alertmanager-serverdown.png" alt="Alertmanager ServerDown"><p>Alertmanager — ServerDown with env="lab", severity critical</p></div>
   </div>
 
@@ -157,6 +158,20 @@ bash scripts/test-alert.sh
     <tr><td><code>https://prometheus.lan</code></td><td>Nginx basic auth</td></tr>
     <tr><td><code>https://alertmanager.lan</code></td><td>Nginx basic auth</td></tr>
   </table>
+
+  <h2>9. Log-based panels and alerts</h2>
+  <p>Free Nginx <code>stub_status</code> cannot report 5xx counts or p95 latency. We use the access log instead — no paid NGINX Plus:</p>
+<pre>
+ Nginx access.log (status=, request_time=, upstream=)
+        │
+        ▼
+ Promtail on proxy-1 / proxy-2  (config/promtail/promtail-proxy.yml)
+        ├──▶ Loki :3100 ──▶ Grafana LogQL panels (p95, 5xx)
+        └──▶ metrics on :9080 ──▶ Prometheus
+                                   ├── Proxy5xxRateHigh
+                                   └── ProxyLatencyHigh (p95 &gt; 2s)
+</pre>
+  <p>Files: <code>config/nginx/proxy-access-log.conf</code>, <code>config/promtail/promtail-proxy.yml</code>, dashboard <code>05-proxy-latency.json</code>, and <code>rules/alerts.yml</code>. On each proxy replace <code>&lt;MONITORING_IP&gt;</code> and <code>PROXY_NAME</code>, then uncomment the <code>promtail-proxy</code> scrape job.</p>
 
   <p class="sub" style="margin-top:32px">All tools are free open-source editions: Prometheus/Alertmanager/exporters/NGINX-exporter = Apache-2.0, Grafana OSS/Loki/Promtail = AGPL-3.0, Ansible = GPL-3.0, Gitea = MIT, Woodpecker = Apache-2.0, OpenBao = MPL-2.0.</p>
 </div>

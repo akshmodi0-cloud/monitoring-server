@@ -50,6 +50,18 @@ scrape_configs:
         labels:
           role: logs
 
+  # ---- Log-derived metrics from the TWO NGINX PROXIES --------------------
+  # Each proxy runs config/promtail/promtail-proxy.yml and exposes port 9080.
+  # Uncomment AFTER Promtail is installed on proxy-1 and proxy-2, otherwise
+  # you will see red DOWN targets. These metrics drive Proxy5xxRateHigh and
+  # ProxyLatencyHigh (Prometheus cannot query Loki directly).
+  #
+  #  - job_name: promtail-proxy
+  #    static_configs:
+  #      - targets: ["proxy-1:9080", "proxy-2:9080"]
+  #        labels:
+  #          role: logs
+
 # =============================================================================
 # AFTER Phase 5 installs node_exporter on the real machines, add them here.
 # Replace the example names with real IPs or DNS names reachable from the

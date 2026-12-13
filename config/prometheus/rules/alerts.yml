@@ -1,5 +1,5 @@
 # =============================================================================
-# alerts.yml - the 9 alert rules you asked for.
+# alerts.yml - 10 alert rules (the 9 you asked for + ProxyLatencyHigh).
 #
 # WHY rules live in a file: CI can check them with "promtool check rules"
 # BEFORE they are deployed. A typo here must never break the running server.
@@ -92,19 +92,20 @@ groups:
   - name: applications
     rules:
 
-      # ---- 7. PROXY 5xx RATE HIGH ------------------------------------------
-      # Promtail turns "status=5xx" log lines into nginx_5xx_total (see
-      # promtail-config.yml). Prometheus can only use PromQL, NOT LogQL,
-      # so this conversion is how a LOG-based alert reaches Alertmanager.
+      # ---- 7. PROXY 5xx RATE HIGH (LOG-BASED) --------------------------------
+      # Promtail on each proxy turns "status=5xx" log lines into
+      # nginx_5xx_total{proxy="proxy-1"|"proxy-2"}. Prometheus cannot read
+      # logs (PromQL != LogQL), so this conversion is how a LOG-based alert
+      # reaches Alertmanager. See config/promtail/promtail-proxy.yml.
       - alert: Proxy5xxRateHigh
-        expr: 'sum(rate(nginx_5xx_total[5m])) > 1'
+        expr: 'sum by(proxy) (rate(nginx_5xx_total[5m])) > 1'
         for: 2m
         labels:
           severity: critical
           team: infra
         annotations:
-          summary: 'Nginx returning 5xx errors'
-          description: 'More than 1 server error per second for 2 minutes. Check the Nginx access logs in Loki.'
+          summary: 'Nginx 5xx errors on {{ $labels.proxy }}'
+          description: 'More than 1 server error per second for 2 minutes on {{ $labels.proxy }}. Search the access logs in Loki with {job="nginx",proxy="{{ $labels.proxy }}"} |= "status=5".'
 
       # ---- 8. FAILED UPLOADS INCREASING ------------------------------------
       # Needs the app counter upload_requests_total{status="failed"}.
@@ -130,3 +131,16 @@ groups:
         annotations:
           summary: 'PostgreSQL is DOWN'
           description: 'Prometheus cannot reach PostgreSQL (or pg_up == 0). Metadata for uploads is unavailable.'
+
+      # ---- 10. PROXY P95 LATENCY HIGH (LOG-BASED) ---------------------------
+      # Promtail turns request_time into a histogram. histogram_quantile()
+      # gives p95 from the bucket rates. This is the log-based latency alert.
+      - alert: ProxyLatencyHigh
+        expr: 'histogram_quantile(0.95, sum by(le, proxy) (rate(nginx_request_duration_seconds_bucket[5m]))) > 2'
+        for: 5m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: 'High p95 latency on proxy {{ $labels.proxy }}'
+          description: 'p95 request time has been above 2 seconds for 5 minutes on {{ $labels.proxy }}. Check slow upstreams in Loki.'

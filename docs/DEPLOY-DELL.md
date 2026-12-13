@@ -102,6 +102,12 @@ Edit `config/prometheus/prometheus.yml` and uncomment/extend the jobs:
       - targets: ["dell-storage:9187"]
         labels:
           role: database
+  # After Promtail is installed on the proxies (section 6), also uncomment:
+  # - job_name: promtail-proxy
+  #   static_configs:
+  #     - targets: ["proxy-1:9080", "proxy-2:9080"]
+  #       labels:
+  #         role: logs
 ```
 
 Reload without restarting (no metrics gap):
@@ -117,13 +123,11 @@ Check **Status → Targets** in Prometheus: all should be green.
 
 ## 6. Nginx proxies (free OSS only)
 
-On **each** proxy add `stub_status` and a log format with the fields our alerts need:
+### 6a. Basic metrics (nginx-prometheus-exporter)
+
+On **each** proxy add `stub_status`:
 
 ```nginx
-log_format monitoring '$remote_addr status=$status request_time=$request_time '
-                      'upstream=$upstream_addr request=$request';
-access_log /var/log/nginx/access.log monitoring;
-
 location /nginx_status {
     stub_status;
     allow 127.0.0.1;
@@ -142,6 +146,20 @@ docker run -d --name nginx-exporter --restart unless-stopped \
 ```
 
 Open port 9113 only from `10.0.0.10`.
+
+### 6b. Log-based 5xx and p95 latency (no paid NGINX Plus)
+
+Free `stub_status` cannot report 5xx counts or latency. We use the access log instead.
+
+1. Copy `config/nginx/proxy-access-log.conf` into `/etc/nginx/conf.d/` on **each** proxy, add `access_log /var/log/nginx/access.log monitoring;` inside `http { }`, then `nginx -t && nginx -s reload`.
+2. Install Promtail on each proxy using `config/promtail/promtail-proxy.yml`. Replace `<MONITORING_IP>` with `10.0.0.10` and `PROXY_NAME` with `proxy-1` / `proxy-2`, then start it as a service (or in Docker mounting the log file and a writable `/var/lib/promtail`).
+3. Open port **9080** on each proxy only from `10.0.0.10` — Prometheus scrapes the metrics Promtail generates there.
+4. Uncomment the `promtail-proxy` scrape job in `config/prometheus/prometheus.yml` (section 5) and reload Prometheus.
+
+What you get:
+- `nginx_5xx_total{proxy="proxy-1"}` → **Proxy5xxRateHigh** alert
+- `nginx_request_duration_seconds_bucket{proxy="proxy-1"}` → **ProxyLatencyHigh** alert and the p95 panel
+- Raw log lines in Loki (`{job="nginx"}`) → LogQL panels for p95 and 5xx, and `upstream=` shows which backend each proxy chose
 
 ---
 

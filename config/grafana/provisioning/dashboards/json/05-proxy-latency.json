@@ -1,11 +1,11 @@
 {
   "uid": "proxy-latency",
   "title": "05 - Proxy Latency & 5xx",
-  "description": "Free Nginx stub_status only gives total requests. 5xx and latency come from access logs via Loki (see README for the log_format). No paid NGINX Plus needed.",
+  "description": "Free Nginx stub_status only gives total requests. 5xx and latency come from access logs via Promtail/Loki. No paid NGINX Plus needed.",
   "tags": ["monitoring", "nginx", "proxy"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "refresh": "30s",
   "time": { "from": "now-6h", "to": "now" },
@@ -13,7 +13,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Requests/sec (nginx-prometheus-exporter, works today)",
+      "title": "Requests/sec (nginx-prometheus-exporter)",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
@@ -23,14 +23,27 @@
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
     },
     {
+      "id": 4,
+      "type": "timeseries",
+      "title": "p95 latency from log histogram (PromQL - no Loki needed)",
+      "description": "Promtail builds nginx_request_duration_seconds_bucket from request_time. Drives the ProxyLatencyHigh alert.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by(le, proxy) (rate(nginx_request_duration_seconds_bucket[5m])))", "legendFormat": "p95 {{proxy}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
       "id": 2,
       "type": "timeseries",
-      "title": "p95 request_time from access logs (Loki)",
-      "description": "Needs a log_format containing request_time=<seconds>. Promtail must run on both proxies.",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "title": "p95 request_time from raw logs (Loki)",
+      "description": "LogQL over the access logs shipped by Promtail. Needs job=nginx with request_time in the log_format.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "quantile_over_time(0.95, {job=\"docker\", container=~\".*nginx.*\"} | regexp `request_time=(?P<request_time>[0-9.]+)` | unwrap request_time [5m])", "legendFormat": "p95 seconds" }
+        { "refId": "A", "expr": "quantile_over_time(0.95, {job=\"nginx\"} | regexp `request_time=(?P<request_time>[0-9.]+)` | unwrap request_time [5m]) by (proxy)", "legendFormat": "p95 {{proxy}}" }
       ],
       "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
@@ -38,12 +51,12 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "5xx responses/sec from access logs (Loki)",
-      "description": "Needs a log_format containing status=<code>. Drives the 'proxy 5xx rate high' alert.",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "title": "5xx responses/sec from raw logs (Loki)",
+      "description": "Needs status=<code> in the log_format. Drives the Proxy5xxRateHigh alert.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "sum(count_over_time({job=\"docker\", container=~\".*nginx.*\"} |~ \"status=5[0-9][0-9]\" [1m])) / 60", "legendFormat": "5xx/s" }
+        { "refId": "A", "expr": "sum by(proxy) (count_over_time({job=\"nginx\"} |~ \"status=5[0-9][0-9]\" [1m])) / 60", "legendFormat": "5xx/s {{proxy}}" }
       ],
       "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } }

@@ -9,7 +9,7 @@ th{color:#8b949e}.ok{color:#3fb950;font-weight:bold}.note{background:#161b22;bor
 <div class="note">Prometheus, Alertmanager and Grafana run as native free binaries here with a Python mock exporter. Docker is NOT installed on this Windows machine, so the 8-container Compose stack is not running.</div>
 <h2>Prometheus</h2>
 <p>Health: <span class="ok">Prometheus Server is Healthy.</span></p>
-<p>Rules loaded: <b>9</b> - Proxy5xxRateHigh, FailedUploadsIncreasing, DatabaseDown, ServerDown, HighCPU, HighMemory, HighDiskUsage, DiskIOLatencyHigh, NetworkSaturation</p>
+<p>Rules loaded: <b>10</b> - Proxy5xxRateHigh, FailedUploadsIncreasing, DatabaseDown, ProxyLatencyHigh, ServerDown, HighCPU, HighMemory, HighDiskUsage, DiskIOLatencyHigh, NetworkSaturation</p>
 <table><tr><th>Job</th><th>Endpoint</th><th>Health</th></tr><tr><td>node</td><td>http://127.0.0.1:9100/metrics</td><td>up</td></tr><tr><td>node</td><td>http://127.0.0.1:9999/metrics</td><td>down</td></tr><tr><td>prometheus</td><td>http://127.0.0.1:9090/metrics</td><td>up</td></tr></table>
 <h2>Prometheus alerts</h2>
 <table><tr><th>Alert</th><th>State</th><th>Instance</th></tr><tr><td>ServerDown</td><td>firing</td><td>127.0.0.1:9999</td></tr></table>

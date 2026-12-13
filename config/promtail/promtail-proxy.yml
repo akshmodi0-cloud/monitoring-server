@@ -1,0 +1,65 @@
+# =============================================================================
+# promtail-proxy.yml - install this ON EACH NGINX PROXY.
+#
+# WHY: Prometheus cannot read logs (PromQL != LogQL). Promtail reads the Nginx
+#      access log, adds labels, and ALSO turns selected lines into Prometheus
+#      metrics. Prometheus scrapes those metrics from port 9080, so log-based
+#      alerts (Proxy5xxRateHigh, ProxyLatencyHigh) work without Loki being up.
+#
+# BEFORE USING: replace BOTH placeholders:
+#   <MONITORING_IP>  -> e.g. 10.0.0.10
+#   PROXY_NAME      -> proxy-1 on the first proxy, proxy-2 on the second
+# Promtail does NOT expand ${} variables in this file.
+#
+# License: Grafana Promtail = AGPL-3.0 (free). Apache-2.0 alternative: Alloy.
+# =============================================================================
+server:
+  http_listen_port: 9080        # Prometheus scrapes THIS port for the metrics
+  grpc_listen_port: 0
+
+positions:
+  filename: /var/lib/promtail/positions.yaml   # remember how far we read
+
+clients:
+  - url: http://<MONITORING_IP>:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: nginx
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: nginx
+          proxy: PROXY_NAME     # <-- replace with proxy-1 / proxy-2
+          __path__: /var/log/nginx/access.log
+
+    pipeline_stages:
+      # Pull status and request_time out of the log line written by
+      # config/nginx/proxy-access-log.conf
+      - regex:
+          expression: 'status=(?P<status>[0-9]{3}) request_time=(?P<request_time>[0-9.]+)'
+
+      # Keep "status" as a Loki label so you can search status=500 in Explore.
+      - labels:
+          status:
+
+      # 5xx counter -> Prometheus rule Proxy5xxRateHigh.
+      - match:
+          selector: '{status=~"5[0-9][0-9]"}'
+          stages:
+            - metrics:
+                nginx_5xx_total:
+                  type: Counter
+                  description: 'Number of 5xx responses in the Nginx access log'
+                  source: status
+                  config:
+                    action: inc
+
+      # Histogram of request_time -> p95 via histogram_quantile() in PromQL.
+      # This powers the p95 panel and the ProxyLatencyHigh alert.
+      - metrics:
+          nginx_request_duration_seconds:
+            type: Histogram
+            description: 'Request duration from Nginx access log'
+            source: request_time
+            config:
+              buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]

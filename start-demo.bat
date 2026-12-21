@@ -34,11 +34,11 @@ if not exist "%T%\grafana-data2" mkdir "%T%\grafana-data2"
 if not exist "%T%\grafana-prov\provisioning\datasources" mkdir "%T%\grafana-prov\provisioning\datasources"
 if not exist "%T%\grafana-prov\provisioning\dashboards" mkdir "%T%\grafana-prov\provisioning\dashboards"
 
-set RULES=%ROOTNOBS%\config\prometheus\rules
+set RULES_FILE=%ROOTNOBS%\config\prometheus\rules\alerts.yml
 set DASHBOARDS=%ROOTNOBS%\config\grafana\provisioning\dashboards\json
-set RULES_FWD=%RULES:\=/%
+set RULES_FWD=%RULES_FILE:\=/%
 set DASH_FWD=%DASHBOARDS:\=/%
-powershell -NoProfile -Command "(Get-Content '%ROOT%demo\prometheus-local.yml' -Raw).Replace('REPLACE_RULES','%RULES_FWD%') | Set-Content '%T%\prometheus-local.yml'"
+powershell -NoProfile -Command "(Get-Content '%ROOT%demo\prometheus-local.yml' -Raw).Replace('REPLACE_RULES_FILE','%RULES_FWD%') | Set-Content '%T%\prometheus-local.yml'"
 powershell -NoProfile -Command "(Get-Content '%ROOT%demo\grafana-dashboards.yml' -Raw).Replace('REPLACE_DASHBOARDS','%DASH_FWD%') | Set-Content '%T%\grafana-prov\provisioning\dashboards\dashboards.yml'"
 copy /Y "%ROOT%demo\grafana-datasources.yml" "%T%\grafana-prov\provisioning\datasources\datasources.yml" >nul
 powershell -NoProfile -Command "(Get-Content '%ROOT%config\alertmanager\alertmanager.yml' -Raw).Replace('/run/secrets/smtp_password','%ROOTNOBS%/demo/smtp_password.demo') | Set-Content '%T%\alertmanager-local.yml'"

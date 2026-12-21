@@ -8,7 +8,7 @@ global:
     site: dell-lab
 
 rule_files:
-  - REPLACE_RULES/alerts.yml
+  - REPLACE_RULES_FILE
 
 alerting:
   alertmanagers:

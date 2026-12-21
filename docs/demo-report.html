@@ -41,7 +41,7 @@
     <div class="card"><b>6</b><span>Grafana dashboards</span></div>
     <div class="card"><b>7</b><span>Docker containers (Ubuntu)</span></div>
     <div class="card"><b>0</b><span>validation failures</span></div>
-    <div class="card"><b>7</b><span>proof screenshots</span></div>
+    <div class="card"><b>8</b><span>proof screenshots</span></div>
   </div>
 
   <div class="note"><strong>Live status:</strong> The GitHub repository is public and up to date. Validation, alerting and dashboard screenshots below were produced by running the real open-source tools on this machine with a small mock metrics exporter.</div>
@@ -137,6 +137,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <div class="shot"><img src="grafana-proxy-latency.png" alt="Grafana proxy latency dashboard"><p>Grafana — 05 Proxy Latency &amp; 5xx (Requests/sec from exporter; Loki panels need the real stack)</p></div>
     <div class="shot"><img src="prometheus-targets.png" alt="Prometheus targets"><p>Prometheus — Targets (node 1/2 up; one deliberately dead)</p></div>
     <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (10 rules, ServerDown firing)</p></div>
+    <div class="shot"><img src="grafana-instances-overview.png" alt="Grafana instances overview dashboard"><p>Grafana — 06 Instances Overview (CPU % / memory % / disk % / UP-DOWN count)</p></div>
     <div class="shot"><img src="alertmanager-serverdown.png" alt="Alertmanager ServerDown"><p>Alertmanager — ServerDown with env="lab", severity critical</p></div>
   </div>
 

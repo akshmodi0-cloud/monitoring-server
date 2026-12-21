@@ -9,6 +9,7 @@ global:
 
 rule_files:
   - REPLACE_RULES/alerts.yml
+  - REPLACE_ETL_RULES/etl-alerts.yml
 
 alerting:
   alertmanagers:
@@ -24,3 +25,10 @@ scrape_configs:
   - job_name: node
     static_configs:
       - targets: ["127.0.0.1:9100", "127.0.0.1:9999"]
+
+  # ETL exporter with demo data (CRM -> CRM jobs).
+  - job_name: etl
+    static_configs:
+      - targets: ["127.0.0.1:9200"]
+        labels:
+          role: etl

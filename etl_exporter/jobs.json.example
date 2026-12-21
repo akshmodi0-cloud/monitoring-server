@@ -1,0 +1,26 @@
+{
+  "_comment": "Copy to jobs.json and fill in YOUR CRM systems. This file contains NO passwords - keep CRM credentials in OpenBao / CI secrets.",
+  "jobs": [
+    {
+      "name": "contacts_sync",
+      "source_crm": "salesforce-prod",
+      "target_crm": "hubspot-prod",
+      "entity": "Contact",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "name": "accounts_sync",
+      "source_crm": "salesforce-prod",
+      "target_crm": "hubspot-prod",
+      "entity": "Account",
+      "schedule": "*/30 * * * *"
+    },
+    {
+      "name": "deals_sync",
+      "source_crm": "hubspot-prod",
+      "target_crm": "dynamics365-prod",
+      "entity": "Deal",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}

@@ -12,9 +12,9 @@ global:
     site: dell-lab
 
 # -----------------------------------------------------------------------------
-# Alert rules live in separate files. Phase 4 creates rules/alerts.yml.
-# "*" means "every .yml file in that folder" - so we can add more later.
-# An empty folder is fine at this stage.
+# Alert rules live in separate files. The wildcard loads BOTH:
+#   alerts.yml     -> infrastructure / app rules (10)
+#   etl-alerts.yml -> CRM-to-CRM ETL rules (9)
 # -----------------------------------------------------------------------------
 rule_files:
   - /etc/prometheus/rules/*.yml
@@ -58,6 +58,48 @@ scrape_configs:
   #        target_label: instance
   #      - action: labelmap
   #        regex: role|function|os
+
+  # ---- ETL exporter (CRM -> CRM jobs) on the LOCAL server -----------------
+  # Uncomment after starting etl_exporter (it listens on :9200).
+  #  - job_name: etl
+  #    static_configs:
+  #      - targets: ["etl-exporter:9200"]
+  #        labels:
+  #          role: etl
+
+  # ---- CRM API probes via FREE blackbox_exporter (Apache-2.0) --------------
+  # Replace the example URLs with your real CRM health/login endpoints.
+  #  - job_name: crm-source-probe
+  #    metrics_path: /probe
+  #    params:
+  #      module: [http_2xx]
+  #    static_configs:
+  #      - targets: ["https://your-source-crm.example.com/health"]
+  #        labels:
+  #          system: source_crm
+  #    relabel_configs:
+  #      - source_labels: [__address__]
+  #        target_label: __param_target
+  #      - source_labels: [__param_target]
+  #        target_label: instance
+  #      - target_label: __address__
+  #        replacement: blackbox-exporter:9115
+  #
+  #  - job_name: crm-target-probe
+  #    metrics_path: /probe
+  #    params:
+  #      module: [http_2xx]
+  #    static_configs:
+  #      - targets: ["https://your-target-crm.example.com/health"]
+  #        labels:
+  #          system: target_crm
+  #    relabel_configs:
+  #      - source_labels: [__address__]
+  #        target_label: __param_target
+  #      - source_labels: [__param_target]
+  #        target_label: instance
+  #      - target_label: __address__
+  #        replacement: blackbox-exporter:9115
 
   # ---- Promtail exposes counters it builds from log lines ----
   # This is how the "proxy 5xx rate high" alert gets its metric.

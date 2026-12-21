@@ -33,16 +33,18 @@
 <body>
 <div class="wrap">
 
-  <h1>Monitoring Server — Demo Report</h1>
-  <div class="sub">Built with 100% free open-source tools · <a href="https://github.com/akshmodi0-cloud/monitoring-server">github.com/akshmodi0-cloud/monitoring-server</a> · environment label <code>env="lab"</code></div>
+  <h1>Monitoring Server — CRM → CRM ETL Demo Report</h1>
+  <div class="sub">Our local server runs ETL between CRM systems. This stack monitors the jobs, the data and both CRM APIs · 100% free open-source · <a href="https://github.com/akshmodi0-cloud/monitoring-server">github.com/akshmodi0-cloud/monitoring-server</a> · environment label <code>env="lab"</code></div>
 
   <div class="cards">
-    <div class="card"><b>10</b><span>alert rules loaded</span></div>
-    <div class="card"><b>6</b><span>Grafana dashboards</span></div>
+    <div class="card"><b>19</b><span>alert rules (10 infra + 9 ETL)</span></div>
+    <div class="card"><b>8</b><span>Grafana dashboards</span></div>
     <div class="card"><b>7</b><span>Docker containers (Ubuntu)</span></div>
     <div class="card"><b>0</b><span>validation failures</span></div>
-    <div class="card"><b>8</b><span>proof screenshots</span></div>
+    <div class="card"><b>10</b><span>proof screenshots</span></div>
   </div>
+
+  <div class="note"><strong>Our company's work:</strong> ETL from CRM to CRM on local servers. The local ETL exporter reports records, failures, lag and queues; free blackbox_exporter probes both CRM APIs. Design: <code>docs/ETL-ARCHITECTURE.md</code>.</div>
 
   <div class="note"><strong>Live status:</strong> The GitHub repository is public and up to date. Validation, alerting and dashboard screenshots below were produced by running the real open-source tools on this machine with a small mock metrics exporter.</div>
 
@@ -65,7 +67,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <table>
     <tr><th>Check</th><th>Command</th><th>Result</th></tr>
     <tr><td>Prometheus config</td><td><code>promtool check config</code></td><td class="pass">PASS — 1 rule file, valid syntax</td></tr>
-    <tr><td>Alert rules</td><td><code>promtool check rules</code></td><td class="pass">PASS — 10 rules found</td></tr>
+    <tr><td>Alert rules</td><td><code>promtool check rules</code></td><td class="pass">PASS — 10 infra + 9 ETL rules found</td></tr>
     <tr><td>Alertmanager config</td><td><code>amtool check-config</code></td><td class="pass">PASS — route, 2 inhibition rules, 1 receiver</td></tr>
     <tr><td>Synthetic alert</td><td><code>promtool test rules</code></td><td class="pass">PASS — ServerDown fires after for:1m</td></tr>
     <tr><td>CI gate (broken rule)</td><td><code>promtool check rules</code> on <code>for: 5x</code></td><td class="pass">FAILED as expected — exit 1, no deploy</td></tr>
@@ -75,9 +77,9 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <table>
     <tr><th>Check</th><th>Observed</th></tr>
     <tr><td>Prometheus targets</td><td><code>node (1/2 up)</code> — one healthy exporter and one deliberately dead target to prove the alert</td></tr>
-    <tr><td>Prometheus alerts</td><td>10 rules loaded; <code>ServerDown (1 active)</code> — state FIRING</td></tr>
+    <tr><td>Prometheus alerts</td><td>19 rules loaded (10 infra + 9 ETL); <code>ServerDown (1 active)</code> — state FIRING</td></tr>
     <tr><td>Alertmanager</td><td>Group <code>alertname="ServerDown"</code>, labels <code>env="lab"</code>, <code>severity="critical"</code>, <code>job="node"</code></td></tr>
-    <tr><td>Grafana</td><td>6 provisioned dashboards, Prometheus datasource, live graphs (network, disk, failed uploads, proxy requests, instances)</td></tr>
+    <tr><td>Grafana</td><td>8 provisioned dashboards, including 07 ETL Pipeline and 08 CRM API Health with live demo data</td></tr>
   </table>
 
   <h2>4. Server names, roles and traffic flow</h2>
@@ -114,7 +116,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
   <code>{job="nginx"} | regexp "upstream=(?P&lt;upstream&gt;[^ ]+)"</code> and see
   "client → proxy → backend".</p>
 
-  <h2>5. The 10 alerts</h2>
+  <h2>5. The 19 alerts (10 infrastructure + 9 ETL)</h2>
   <table>
     <tr><th>Alert</th><th>Condition</th><th>For</th></tr>
     <tr><td>ServerDown</td><td>up == 0</td><td>1m</td></tr>
@@ -127,6 +129,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <tr><td>FailedUploadsIncreasing</td><td>&gt; 10 in 10m</td><td>2m</td></tr>
     <tr><td>DatabaseDown</td><td>pg_up == 0 / up == 0</td><td>1m</td></tr>
     <tr><td>ProxyLatencyHigh</td><td>p95 log latency &gt; 2s</td><td>5m</td></tr>
+    <tr><td colspan="3"><em>ETL rules (etl-alerts.yml):</em> ETLJobStopped, ETLHighFailureRate, ETLSyncLagHigh, ETLQueueBacklog, ETLThroughputDrop, ETLDeadLetterQueueGrowing, ETLSourceCRMDown, ETLTargetCRMDown, ETLCRMAPIErrors</td></tr>
   </table>
 
   <h2>6. Proof screenshots</h2>
@@ -136,7 +139,9 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <div class="shot"><img src="grafana-failed-uploads.png" alt="Grafana failed uploads dashboard"><p>Grafana — 02 Failed Uploads (rate / 1 hour total)</p></div>
     <div class="shot"><img src="grafana-proxy-latency.png" alt="Grafana proxy latency dashboard"><p>Grafana — 05 Proxy Latency &amp; 5xx (Requests/sec from exporter; Loki panels need the real stack)</p></div>
     <div class="shot"><img src="prometheus-targets.png" alt="Prometheus targets"><p>Prometheus — Targets (node 1/2 up; one deliberately dead)</p></div>
-    <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (10 rules, ServerDown firing)</p></div>
+    <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (ServerDown firing; ETL rules also loaded)</p></div>
+    <div class="shot"><img src="grafana-etl-pipeline.png" alt="ETL pipeline dashboard"><p>Grafana — 07 ETL Pipeline Overview (CRM → CRM records, failures, lag)</p></div>
+    <div class="shot"><img src="grafana-crm-api-health.png" alt="CRM API health dashboard"><p>Grafana — 08 CRM API Health (probe + API errors + p95)</p></div>
     <div class="shot"><img src="grafana-instances-overview.png" alt="Grafana instances overview dashboard"><p>Grafana — 06 Instances Overview (CPU % / memory % / disk % / UP-DOWN count)</p></div>
     <div class="shot"><img src="alertmanager-serverdown.png" alt="Alertmanager ServerDown"><p>Alertmanager — ServerDown with env="lab", severity critical</p></div>
   </div>

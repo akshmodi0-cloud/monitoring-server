@@ -67,7 +67,8 @@ function Run-Check {
 }
 
 Run-Check 'promtool check config' $promExe @('check', 'config', $cfgLocal)
-Run-Check 'promtool check rules'  $promExe @('check', 'rules', (Join-Path $root 'config\prometheus\rules\alerts.yml'))
+Run-Check 'promtool check rules (infra)' $promExe @('check', 'rules', (Join-Path $root 'config\prometheus\rules\alerts.yml'))
+Run-Check 'promtool check rules (ETL)'  $promExe @('check', 'rules', (Join-Path $root 'config\prometheus\rules\etl-alerts.yml'))
 Run-Check 'amtool check-config'   $amExe  @('check-config', (Join-Path $root 'config\alertmanager\alertmanager.yml'))
 Run-Check 'promtool test rules (synthetic alert demo)' $promExe @('test', 'rules', $demoLocal)
 

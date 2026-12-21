@@ -159,6 +159,40 @@ services:
       - smtp_password            # mounted at /run/secrets/smtp_password
 
   # ---------------------------------------------------------------------------
+  # ETL EXPORTER - custom free Python exporter (Apache-2.0) for CRM -> CRM jobs.
+  # WHY: node_exporter cannot tell you if a sync failed or is 15 minutes late.
+  # It reads jobs.json (example mounted by default) and exposes :9200/metrics.
+  # ---------------------------------------------------------------------------
+  etl-exporter:
+    build: ./etl_exporter
+    container_name: etl-exporter
+    restart: unless-stopped
+    volumes:
+      # Swap to your real jobs.json after copying the example. No secrets here.
+      - ./etl_exporter/jobs.json.example:/app/jobs.json:ro
+    ports:
+      - "127.0.0.1:${ETL_EXPORTER_PORT:-9200}:9200"
+    networks:
+      - monitoring
+
+  # ---------------------------------------------------------------------------
+  # BLACKBOX EXPORTER - free (Apache-2.0) probes both CRM APIs from this server.
+  # WHY: proves the source and target CRM are reachable without any credentials.
+  # ---------------------------------------------------------------------------
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.24.0
+    container_name: blackbox-exporter
+    restart: unless-stopped
+    user: "65534:65534"
+    command: --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./config/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    ports:
+      - "127.0.0.1:${BLACKBOX_PORT:-9115}:9115"
+    networks:
+      - monitoring
+
+  # ---------------------------------------------------------------------------
   # 7. NGINX reverse proxy - the ONLY port exposed to your LAN.
   #    TLS + basic auth in front of Grafana, Prometheus and Alertmanager.
   #    License: NGINX Open Source = free BSD-style. NGINX Plus = paid, not used.

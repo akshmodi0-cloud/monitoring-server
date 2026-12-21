@@ -1,0 +1,1 @@
+prometheus_client==0.20.0   # Apache-2.0, free

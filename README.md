@@ -1,12 +1,16 @@
 # Monitoring Server — setup and troubleshooting
 
-A complete, **free and open-source** monitoring stack for 3 Dell servers, 2 Nginx proxies with a Keepalived VIP, and a PostgreSQL database that stores metadata for large binary uploads.
+A complete, **free and open-source** monitoring stack for our company's main work:
+**running ETL from CRM to CRM on local servers**, plus the Dell infrastructure
+(3 servers, 2 Nginx proxies with a Keepalived VIP, PostgreSQL) underneath it.
 
 Everything runs on **your own Linux servers** with Docker Engine + Compose. No cloud accounts, no paid tiers.
 
+> Our core business is CRM → CRM ETL. See `docs/ETL-ARCHITECTURE.md` for the ETL-specific design.
+
 ---
 
-## 1. What we monitorakshmodi0-cloud
+## 1. What we monitor
 
 
 | Source | Agent | Port | What you learn |
@@ -17,6 +21,8 @@ Everything runs on **your own Linux servers** with Docker Engine + Compose. No c
 | Dell iDRAC | Redfish or SNMP exporter | 9116 | Fans, PSU, temperatures, RAID |
 | Nginx access logs | Promtail → Loki | — | 5xx rate, p95 latency, error details |
 | Upload application | your counters | HTTP | `upload_bytes_total`, `upload_requests_total{status=...}` |
+| **CRM → CRM ETL jobs** (our main work) | `etl_exporter` (custom, Apache-2.0) | 9200 | Records loaded/failed, sync lag, queue depth, dead letter queue, retries |
+| **Source & target CRM APIs** | `blackbox_exporter` (Apache-2.0) | 9115 | Is each CRM reachable from our local server? |
 
 ### Data flow
 
@@ -39,6 +45,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
 | Tool | License | Paid tier we avoid |
 |---|---|---|
 | Prometheus, Alertmanager, node_exporter, postgres_exporter, snmp_exporter | Apache-2.0 | — |
+| `prometheus_client` (our ETL exporter), blackbox_exporter | Apache-2.0 | — |
 | Grafana OSS | AGPL-3.0 | Grafana Cloud / Enterprise |
 | Loki, Promtail | AGPL-3.0 | Grafana Enterprise Logs |
 | nginx-prometheus-exporter | Apache-2.0 | NGINX Plus features |
@@ -264,7 +271,31 @@ It stops node_exporter, waits 100 seconds, checks that `ServerDown` is firing in
 
 ---
 
-## 10. Monitoring instances (VMs, extra servers, containers)
+## 10. CRM → CRM ETL monitoring (our main use case)
+
+The local server runs the ETL jobs. The `etl_exporter` reports what the jobs are
+doing, and free `blackbox_exporter` checks both CRM APIs.
+
+```bash
+cp etl_exporter/jobs.json.example etl_exporter/jobs.json
+nano etl_exporter/jobs.json            # your real jobs; NO passwords in this file
+# In config/prometheus/prometheus.yml uncomment the 'etl' job and the two
+# 'crm-*-probe' jobs, and put your real CRM health URLs in the targets.
+docker compose up -d
+curl http://127.0.0.1:9200/metrics | grep etl_
+```
+
+Dashboards: **07 - ETL Pipeline Overview** and **08 - CRM API Health**.
+ETL alerts (in `config/prometheus/rules/etl-alerts.yml`):
+`ETLJobStopped`, `ETLHighFailureRate`, `ETLSyncLagHigh`, `ETLQueueBacklog`,
+`ETLThroughputDrop`, `ETLDeadLetterQueueGrowing`, `ETLSourceCRMDown`,
+`ETLTargetCRMDown`, `ETLCRMAPIErrors`.
+
+**CRM credentials never go in Git** — store tokens in OpenBao and let the ETL app read them at runtime. Full design: `docs/ETL-ARCHITECTURE.md`.
+
+---
+
+## 11. Monitoring instances (VMs, extra servers, containers)
 
 **Yes — this stack monitors instances.** In Prometheus, an "instance" is any
 machine that runs `node_exporter` and exposes `/metrics` on port 9100. That
@@ -291,7 +322,7 @@ memory %, disk %, plus a UP/DOWN count graph.
 
 ---
 
-## 11. What to learn next
+## 12. What to learn next
 
 1. Add `postgres_exporter` and the iDRAC exporter, then uncomment their scrape jobs.
 2. Add a real upload metrics endpoint in your application.

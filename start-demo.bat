@@ -28,9 +28,11 @@ set GFROOT=%T%\grafana-full\grafana-v10.4.0
 set GFEXE=%GFROOT%\bin\grafana-server.exe
 
 REM --- Generate working copies of configs from the repo (paths with /) ------
-if not exist "%T%\tsdb-run" mkdir "%T%\tsdb-run"
-if not exist "%T%\am-live-data" mkdir "%T%\am-live-data"
-if not exist "%T%\grafana-data2" mkdir "%T%\grafana-data2"
+REM Store DATA in the repo's data\ folder (git-ignored) so it survives a restart.
+REM Only the downloaded binaries and generated working configs stay in Temp.
+if not exist "%ROOT%data\prometheus" mkdir "%ROOT%data\prometheus"
+if not exist "%ROOT%data\alertmanager" mkdir "%ROOT%data\alertmanager"
+if not exist "%ROOT%data\grafana" mkdir "%ROOT%data\grafana"
 if not exist "%T%\grafana-prov\provisioning\datasources" mkdir "%T%\grafana-prov\provisioning\datasources"
 if not exist "%T%\grafana-prov\provisioning\dashboards" mkdir "%T%\grafana-prov\provisioning\dashboards"
 
@@ -64,7 +66,7 @@ if not exist "%PROM%" (
   if !errorlevel!==0 (
     echo       already listening - skipping
   ) else (
-    start "Prometheus" /MIN /D "%T%" "%PROM%" --config.file="%T%\prometheus-local.yml" --storage.tsdb.path="%T%\tsdb-run" --web.listen-address=127.0.0.1:9090 --web.enable-lifecycle
+    start "Prometheus" /MIN /D "%T%" "%PROM%" --config.file="%T%\prometheus-local.yml" --storage.tsdb.path="%ROOT%data\prometheus" --web.listen-address=127.0.0.1:9090 --web.enable-lifecycle
     echo       started
   )
 )
@@ -78,7 +80,7 @@ if not exist "%AM%" (
   if !errorlevel!==0 (
     echo       already listening - skipping
   ) else (
-    start "Alertmanager" /MIN /D "%T%" "%AM%" --config.file="%T%\alertmanager-local.yml" --storage.path="%T%\am-live-data" --web.listen-address=127.0.0.1:19093
+    start "Alertmanager" /MIN /D "%T%" "%AM%" --config.file="%T%\alertmanager-local.yml" --storage.path="%ROOT%data\alertmanager" --web.listen-address=127.0.0.1:19093
     echo       started
   )
 )
@@ -96,7 +98,7 @@ if not exist "%GFEXE%" (
     set GF_SERVER_HTTP_PORT=3000
     set GF_SERVER_HTTP_ADDR=127.0.0.1
     set GF_SERVER_ROOT_URL=http://127.0.0.1:3000/
-    set GF_PATHS_DATA=%T%\grafana-data2
+    set GF_PATHS_DATA=%ROOT%data\grafana
     set GF_PATHS_PROVISIONING=%T%\grafana-prov\provisioning
     set GF_USERS_ALLOW_SIGN_UP=false
     set GF_AUTH_ANONYMOUS_ENABLED=false

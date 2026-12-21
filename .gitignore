@@ -42,6 +42,9 @@ config/grafana/plugins/
 # Loki / Prometheus data volumes if you bind-mount them locally
 data/
 
+# Backup archives (large, may contain secrets)
+backups/
+
 # Editor / OS noise
 .DS_Store
 Thumbs.db

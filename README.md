@@ -234,11 +234,42 @@ docker compose restart grafana          # restart one service
 docker compose exec -T prometheus wget -q -O /dev/null --post-data='' http://localhost:9090/-/reload
 ```
 
-Backups: copy the Docker volumes `prometheus_data`, `grafana_data`, `loki_data`, `alertmanager_data` and the `config/` folder. Example:
+### Where data is stored and how long we keep it
+
+| Data | Docker volume | Retention |
+|---|---|---|
+| Metrics | `prometheus_data` → `/prometheus` | 30 days (`PROMETHEUS_RETENTION` in `.env`) |
+| Logs | `loki_data` → `/loki/chunks` | 7 days (`limits_config.retention_period`) |
+| Grafana users/dashboards | `grafana_data` → `/var/lib/grafana` | until deleted |
+| Alertmanager state | `alertmanager_data` → `/alertmanager` | until deleted |
+| Promtail read position | `promtail_positions` → `/tmp` | until deleted |
+
+Check with:
 ```bash
-docker run --rm -v demoserver_prometheus_data:/data -v "$PWD/backups:/backup" \
-  alpine tar czf /backup/prometheus-$(date +%F).tar.gz -C /data .
+docker volume ls
+docker volume inspect demoserver_prometheus_data
 ```
+Volumes survive `docker compose down`. They are deleted only by `docker compose down -v`.
+
+### Back up (and restore)
+
+```bash
+bash scripts/backup-data.sh       # writes backups/<timestamp>/
+bash scripts/restore-data.sh backups/<timestamp>   # DELETES current data first
+```
+
+Automate daily backups with cron:
+```bash
+0 2 * * * cd /home/ops/monitoring-server && bash scripts/backup-data.sh
+```
+Copy the backup folder to another disk or host:
+```bash
+scp -r backups/<timestamp> user@other-host:/backups/
+```
+
+On the Windows/OpenCode demo, data is stored in `data/prometheus`,
+`data/alertmanager` and `data/grafana` inside this repo (git-ignored), so it
+survives a restart — unlike the old Temp-folder location.
 
 ---
 

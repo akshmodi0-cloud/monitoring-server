@@ -18,7 +18,7 @@ groups:
       # ---- 1. SERVER DOWN ---------------------------------------------------
       # up == 0 means Prometheus could not reach the exporter.
       - alert: ServerDown
-        expr: 'up{job=~"node|nginx|postgres|promtail"} == 0'
+        expr: 'up{job=~"node|instances|devices|nginx|postgres|promtail"} == 0'
         for: 1m
         labels:
           severity: critical

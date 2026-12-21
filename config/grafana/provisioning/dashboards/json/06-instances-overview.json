@@ -18,7 +18,7 @@
       "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "up{job=~\"node|instances\"}", "format": "table", "instant": true }
+        { "refId": "A", "expr": "up{job=~\"node|instances|devices\"}", "format": "table", "instant": true }
       ],
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "options": { "showHeader": true }
@@ -67,10 +67,35 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "sum(up{job=~\"node|instances\"})", "legendFormat": "UP" },
-        { "refId": "B", "expr": "count(up{job=~\"node|instances\"}) - sum(up{job=~\"node|instances\"})", "legendFormat": "DOWN" }
+        { "refId": "A", "expr": "sum(up{job=~\"node|instances|devices\"})", "legendFormat": "UP" },
+        { "refId": "B", "expr": "count(up{job=~\"node|instances|devices\"}) - sum(up{job=~\"node|instances|devices\"})", "legendFormat": "DOWN" }
       ],
       "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Windows CPU % (this PC, windows_exporter)",
+      "description": "Windows uses windows_* metric names instead of node_*.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "100 - (avg by(instance) (rate(windows_cpu_time_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "{{instance}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Windows memory % (this PC)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "100 * (1 - windows_memory_available_bytes / windows_memory_physical_total_bytes)", "legendFormat": "{{instance}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
     }
   ]

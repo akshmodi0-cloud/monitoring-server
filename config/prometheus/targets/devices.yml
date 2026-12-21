@@ -1,0 +1,23 @@
+# =============================================================================
+# devices.yml - the two laptops on the same WiFi, monitored from this machine.
+#
+# Prometheus watches this file with file_sd_configs, so edits are picked up in
+# 30 seconds with NO RESTART.
+#
+# This Windows PC : windows_exporter on port 9182 (Apache-2.0, free).
+# Rishi's MacBook : node_exporter (darwin) on port 9100 (Apache-2.0, free).
+# =============================================================================
+
+- targets: ["10.80.80.68:9182"]
+  labels:
+    instance_name: this-windows-pc
+    role: laptop
+    os: windows
+    function: monitoring-demo
+
+- targets: ["10.80.80.6:9100"]
+  labels:
+    instance_name: rishi-macbook-air
+    role: laptop
+    os: darwin
+    function: macbook-air

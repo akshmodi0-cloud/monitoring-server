@@ -41,8 +41,10 @@
     <div class="card"><b>6</b><span>Grafana dashboards</span></div>
     <div class="card"><b>7</b><span>Docker containers (Ubuntu)</span></div>
     <div class="card"><b>0</b><span>validation failures</span></div>
-    <div class="card"><b>8</b><span>proof screenshots</span></div>
+    <div class="card"><b>9</b><span>proof screenshots</span></div>
   </div>
+
+  <div class="note"><strong>Two devices on the same WiFi:</strong> this Windows PC (<code>10.80.80.68</code>, windows_exporter :9182) and Rishi's MacBook Air (<code>10.80.80.6</code>, node_exporter :9100) are both listed in dashboard 06. Setup: <code>docs/MULTI-DEVICE.md</code>.</div>
 
   <div class="note"><strong>Current infrastructure:</strong> 1 S3 server + 1 production server + monitoring VM. Adding a server later is one command: <code>bash scripts/add-server.sh NAME IP ROLE FUNCTION</code> → node_exporter installs and Prometheus auto-detects the target within 30 seconds, no restart.</div>
 
@@ -139,6 +141,7 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
     <div class="shot"><img src="grafana-proxy-latency.png" alt="Grafana proxy latency dashboard"><p>Grafana — 05 Proxy Latency &amp; 5xx (Requests/sec from exporter; Loki panels need the real stack)</p></div>
     <div class="shot"><img src="prometheus-targets.png" alt="Prometheus targets"><p>Prometheus — Targets (node 1/2 up; one deliberately dead)</p></div>
     <div class="shot"><img src="prometheus-alerts.png" alt="Prometheus alerts"><p>Prometheus — Alerts (ServerDown firing)</p></div>
+    <div class="shot"><img src="grafana-two-devices.png" alt="Two devices on WiFi dashboard"><p>Grafana — 06 Instances Overview: this Windows PC + Rishi's MacBook Air</p></div>
     <div class="shot"><img src="grafana-instances-overview.png" alt="Grafana instances overview dashboard"><p>Grafana — 06 Instances Overview (CPU % / memory % / disk % / UP-DOWN count)</p></div>
     <div class="shot"><img src="alertmanager-serverdown.png" alt="Alertmanager ServerDown"><p>Alertmanager — ServerDown with env="lab", severity critical</p></div>
   </div>

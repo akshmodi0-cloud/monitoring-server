@@ -35,6 +35,21 @@ Dashboard **06 - Instances Overview** has Windows panels for these.
 
 ## 2. On Rishi's MacBook Air
 
+### Fastest way — one script
+Open Terminal on the Mac and paste these three lines:
+
+```bash
+curl -LO https://raw.githubusercontent.com/akshmodi0-cloud/monitoring-server/main/scripts/start-node-exporter-mac.command
+chmod +x start-node-exporter-mac.command
+./start-node-exporter-mac.command
+```
+
+It detects Intel vs Apple Silicon, downloads the free exporter, prints the
+Mac's Wi-Fi IP, and starts the exporter on port 9100. Click **Allow** if macOS
+asks about incoming connections. Keep the Terminal window open.
+
+### Manual way (same result)
+
 ### Step 1 — find the chip type
 ```bash
 uname -m

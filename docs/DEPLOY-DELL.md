@@ -53,7 +53,7 @@ Edit these files (use `nano`):
 bash setup-linux.sh
 ```
 
-It installs Docker Engine + Compose (NOT Docker Desktop), generates TLS certs and the htpasswd file, starts all 7 containers, validates all configs with `promtool`/`amtool`, and runs the synthetic alert test.
+It installs Docker Engine + Compose (NOT Docker Desktop), generates TLS certs and the htpasswd file, starts all 9 containers, validates all configs with `promtool`/`amtool`, and runs the synthetic alert test.
 
 Answer **yes** when it asks to add `grafana.lan`, `prometheus.lan`, `alertmanager.lan` to `/etc/hosts`. Add the same three entries to your laptop's hosts file pointing at `10.0.0.10`.
 

@@ -15,7 +15,7 @@
     os: windows
     function: monitoring-demo
 
-- targets: ["10.80.80.6:9100"]
+- targets: ["10.80.80.41:9100"]
   labels:
     instance_name: rishi-macbook-air
     role: laptop

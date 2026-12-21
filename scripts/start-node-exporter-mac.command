@@ -50,7 +50,9 @@ fi
 echo
 echo "Starting node_exporter on :9100 ..."
 echo "Verify on this Mac:  curl localhost:9100/metrics | head"
-echo "Verify from Windows: curl http://${IP:-10.80.80.6}:9100/metrics"
+echo "Verify from Windows: curl http://${IP:-10.80.80.41}:9100/metrics"
 echo "Press Ctrl+C to stop."
 echo
-./node_exporter --web.listen-address=:9100
+# Disable the thermal collector: macOS does not expose CPU power status and
+# it only produces a harmless error in the log.
+./node_exporter --web.listen-address=:9100 --no-collector.thermal

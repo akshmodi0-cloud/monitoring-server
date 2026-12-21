@@ -5,14 +5,14 @@ Goal: from **this Windows PC** monitor both:
 | Device | Found IP | Exporter | Port |
 |---|---|---|---|
 | This Windows PC | `10.80.80.68` | `windows_exporter` (Apache-2.0, free) | 9182 |
-| Rishi's MacBook Air | `10.80.80.6` (verify!) | `node_exporter` darwin (Apache-2.0, free) | 9100 |
+| Rishi's MacBook Air | `10.80.80.41` | `node_exporter` darwin (Apache-2.0, free) | 9100 |
 
 The IPs were found from the local ARP table. Verify the Mac's real IP on the Mac:
 ```bash
 ipconfig getifaddr en0      # Wi-Fi interface (en0 on most Macs)
 ```
 If it is different, edit `config/prometheus/targets/devices.yml` and replace
-`10.80.80.6` with the real IP. Prometheus picks up the change in 30 seconds.
+`10.80.80.41` with the new IP. Prometheus picks up the change in 30 seconds.
 
 ---
 
@@ -88,7 +88,7 @@ If blocked: System Settings → Network → Firewall → options → allow `node
 
 ### Step 5 — verify from this Windows PC
 ```powershell
-curl http://10.80.80.6:9100/metrics
+curl http://10.80.80.41:9100/metrics
 ```
 Then in Prometheus → Status → Targets, `rishi-macbook-air` must be **UP**.
 

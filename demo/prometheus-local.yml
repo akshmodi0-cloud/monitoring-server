@@ -1,0 +1,26 @@
+# Local Windows demo config. The REAL config is config/prometheus/prometheus.yml.
+# Rule paths are absolute so it works from any working directory.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    env: lab
+    site: dell-lab
+
+rule_files:
+  - REPLACE_RULES/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:19093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Fake node_exporter, plus one deliberately dead target to prove ServerDown.
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100", "127.0.0.1:9999"]

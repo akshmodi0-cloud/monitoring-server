@@ -62,6 +62,7 @@ AGPL note: using Grafana/Loki unmodified on your own servers is free. If you mod
 docker-compose.yml               the whole monitoring stack
 .woodpecker.yml / Jenkinsfile    CI pipeline (pick ONE)
 config/prometheus/               prometheus.yml + rules/alerts.yml (10 rules)
+config/prometheus/targets/instances.yml  the instance list (add a VM here, no restart)
 config/alertmanager/             routes, email, optional ntfy, inhibition
 config/grafana/                  grafana.ini + auto-provisioned datasources/dashboards
 config/loki/, config/promtail/   optional log stack (promtail-proxy.yml = Nginx proxies)
@@ -263,7 +264,34 @@ It stops node_exporter, waits 100 seconds, checks that `ServerDown` is firing in
 
 ---
 
-## 10. What to learn next
+## 10. Monitoring instances (VMs, extra servers, containers)
+
+**Yes — this stack monitors instances.** In Prometheus, an "instance" is any
+machine that runs `node_exporter` and exposes `/metrics` on port 9100. That
+includes physical Dell servers, VMs on those servers, and even containers.
+
+The list of instances lives in `config/prometheus/targets/instances.yml`:
+
+```yaml
+- targets: ["10.0.0.12:9100"]
+  labels:
+    instance_name: dell-prod-1
+    role: server
+    function: application
+```
+
+To add a new instance:
+1. Install `node_exporter` on it (`ansible-playbook -i inventory.ini site.yml`).
+2. Add a block to `instances.yml` with its IP and labels.
+3. Save. Prometheus re-reads the file every 30s — **no restart, no config edit**.
+
+Uncomment the `instances` job (with `file_sd_configs`) in `prometheus.yml`.
+Dashboard **06 - Instances Overview** shows one row per instance: UP, CPU %,
+memory %, disk %, plus a UP/DOWN count graph.
+
+---
+
+## 11. What to learn next
 
 1. Add `postgres_exporter` and the iDRAC exporter, then uncomment their scrape jobs.
 2. Add a real upload metrics endpoint in your application.

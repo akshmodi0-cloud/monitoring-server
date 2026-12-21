@@ -1,0 +1,64 @@
+{
+  "uid": "instances-overview",
+  "title": "06 - Instances Overview",
+  "description": "One row per monitored instance: is it UP, CPU %, memory %, disk %. Add instances in config/prometheus/targets/instances.yml.",
+  "tags": ["monitoring", "instances"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "All monitored instances (node_exporter :9100)",
+      "description": "Instance = any machine or VM running node_exporter. Edit instances.yml to add more.",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "up{job=~\"node|instances\"}", "legendFormat": "up", "format": "table", "instant": true },
+        { "refId": "B", "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "cpu", "format": "table", "instant": true },
+        { "refId": "C", "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)", "legendFormat": "mem", "format": "table", "instant": true },
+        { "refId": "D", "expr": "100 * (1 - node_filesystem_avail_bytes{fstype=~\"ext4|xfs\",mountpoint!~\"/boot|/proc|/sys|/dev\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs\",mountpoint!~\"/boot|/proc|/sys|/dev\"})", "legendFormat": "disk", "format": "table", "instant": true }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Value #A" }, "properties": [
+            { "id": "displayName", "value": "UP (1=yes)" },
+            { "id": "custom.width", "value": 110 }
+          ] },
+          { "matcher": { "id": "byName", "options": "Value #B" }, "properties": [
+            { "id": "displayName", "value": "CPU %" },
+            { "id": "unit", "value": "percent" }
+          ] },
+          { "matcher": { "id": "byName", "options": "Value #C" }, "properties": [
+            { "id": "displayName", "value": "Memory %" },
+            { "id": "unit", "value": "percent" }
+          ] },
+          { "matcher": { "id": "byName", "options": "Value #D" }, "properties": [
+            { "id": "displayName", "value": "Disk %" },
+            { "id": "unit", "value": "percent" }
+          ] }
+        ]
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Instance count (UP vs DOWN)",
+      "description": "How many instances are alive right now.",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(up{job=~\"node|instances\"})", "legendFormat": "UP" },
+        { "refId": "B", "expr": "count(up{job=~\"node|instances\"}) - sum(up{job=~\"node|instances\"})", "legendFormat": "DOWN" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+# =============================================================================
+# instances.yml - the list of INSTANCES Prometheus monitors.
+#
+# WHY a separate file: you add/remove an instance here WITHOUT editing
+# prometheus.yml or restarting Prometheus. This is called "file service
+# discovery" (file_sd_configs). Prometheus re-reads this file automatically.
+#
+# An "instance" is simply any machine/VM/container that runs node_exporter
+# and exposes /metrics on port 9100.
+#
+#HOW TO ADD AN INSTANCE: copy one block below, change the targets IP and the
+# labels, save. Prometheus picks it up within seconds. No restart needed.
+# =============================================================================
+
+- targets: ["10.0.0.11:9100"]
+  labels:
+    instance_name: dell-storage
+    role: server
+    os: linux
+    function: files-and-postgres
+
+- targets: ["10.0.0.12:9100"]
+  labels:
+    instance_name: dell-prod-1
+    role: server
+    os: linux
+    function: application
+
+- targets: ["10.0.0.13:9100"]
+  labels:
+    instance_name: dell-prod-2
+    role: server
+    os: linux
+    function: application
+
+- targets: ["10.0.0.21:9100"]
+  labels:
+    instance_name: proxy-1
+    role: proxy
+    os: linux
+    function: nginx-keepalived
+
+- targets: ["10.0.0.22:9100"]
+  labels:
+    instance_name: proxy-2
+    role: proxy
+    os: linux
+    function: nginx-keepalived
+
+# Example of adding a new VM later (uncomment and set the real IP):
+# - targets: ["10.0.0.31:9100"]
+#   labels:
+#     instance_name: new-vm-1
+#     role: server
+#     os: linux
+#     function: test

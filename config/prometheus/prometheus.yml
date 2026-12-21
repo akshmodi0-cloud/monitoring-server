@@ -42,6 +42,23 @@ scrape_configs:
         labels:
           role: server
 
+  # ---- INSTANCES (file-based service discovery) ---------------------------
+  # WHY: add/remove instances in config/prometheus/targets/instances.yml
+  #       WITHOUT editing this file or restarting Prometheus.
+  # Uncomment this job on Ubuntu AFTER node_exporter is installed on the Dells.
+  # The "labelmap" copies instance_name/role/function onto every metric.
+  #
+  #  - job_name: instances
+  #    file_sd_configs:
+  #      - files:
+  #          - /etc/prometheus/targets/instances.yml
+  #        refresh_interval: 30s
+  #    relabel_configs:
+  #      - source_labels: [instance_name]
+  #        target_label: instance
+  #      - action: labelmap
+  #        regex: role|function|os
+
   # ---- Promtail exposes counters it builds from log lines ----
   # This is how the "proxy 5xx rate high" alert gets its metric.
   - job_name: promtail

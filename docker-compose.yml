@@ -35,6 +35,8 @@ services:
       # :ro = read-only. Nobody (not even Prometheus) can edit its own config.
       - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./config/prometheus/rules:/etc/prometheus/rules:ro
+      # instance list - Prometheus re-reads it automatically (file_sd)
+      - ./config/prometheus/targets:/etc/prometheus/targets:ro
       # Named volume = metrics survive "docker compose down" and container rebuilds.
       - prometheus_data:/prometheus
     ports:

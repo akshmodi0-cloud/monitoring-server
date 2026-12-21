@@ -251,6 +251,24 @@ docker volume inspect demoserver_prometheus_data
 ```
 Volumes survive `docker compose down`. They are deleted only by `docker compose down -v`.
 
+### Optional: archive metrics to MongoDB
+
+Prometheus remains the live store. An optional free bridge copies selected
+metrics into MongoDB every 5 minutes for long-term reporting:
+
+```bash
+# set real credentials in .env / OpenBao, never in Git
+docker compose --profile mongodb up -d
+```
+
+Default stack stays **7 containers**; the two extra services (`mongodb`,
+`mongo-archiver`) only start with the `mongodb` profile.
+
+**License warning:** MongoDB Community Server is **SSPL-1.0** — free to
+self-host but **not OSI open source**. FerretDB (Apache-2.0, check current
+LICENSE) is an open-source MongoDB-compatible alternative that works with the
+same script. Details: `docs/MONGODB-ARCHIVE.md`.
+
 ### Back up (and restore)
 
 ```bash

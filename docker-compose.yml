@@ -159,6 +159,44 @@ services:
       - smtp_password            # mounted at /run/secrets/smtp_password
 
   # ---------------------------------------------------------------------------
+  # OPTIONAL MongoDB archive profile. Default stack stays at 7 containers.
+  # Start with: docker compose --profile mongodb up -d
+  # LICENSE WARNING: mongo:7 image is SSPL-1.0 (free but NOT OSI open source).
+  #                  Use FerretDB (Apache-2.0) if you need strict open source.
+  # ---------------------------------------------------------------------------
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    restart: unless-stopped
+    profiles: [mongodb]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-monitor}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - monitoring
+
+  mongo-archiver:
+    build:
+      context: .
+      dockerfile: scripts/Dockerfile.mongo-archiver
+    container_name: mongo-archiver
+    restart: unless-stopped
+    profiles: [mongodb]
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      # Real value goes in .env / OpenBao, never in Git.
+      MONGODB_URI: ${MONGODB_URI:-mongodb://monitor:change-me@mongodb:27017}
+    networks:
+      - monitoring
+    depends_on:
+      - mongodb
+      - prometheus
+
+  # ---------------------------------------------------------------------------
   # 7. NGINX reverse proxy - the ONLY port exposed to your LAN.
   #    TLS + basic auth in front of Grafana, Prometheus and Alertmanager.
   #    License: NGINX Open Source = free BSD-style. NGINX Plus = paid, not used.
@@ -191,6 +229,7 @@ volumes:
   loki_data:            # log chunks and index
   promtail_positions:   # read offsets
   alertmanager_data:    # notification state and silences
+  mongodb_data:         # OPTIONAL long-term archive (profile: mongodb)
 
 # Secrets are tiny files kept OUT of Git. Create the real one with:
 #   cp secrets/smtp_password.example secrets/smtp_password

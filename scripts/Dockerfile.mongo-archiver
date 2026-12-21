@@ -1,0 +1,6 @@
+# Free Python base (PSF License). The archiver script is Apache-2.0.
+FROM python:3.12-slim
+WORKDIR /app
+RUN pip install --no-cache-dir pymongo==4.10.1   # Apache-2.0
+COPY scripts/mongo_archiver.py .
+CMD ["python", "mongo_archiver.py"]

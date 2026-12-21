@@ -16,7 +16,6 @@ pipeline {
                     docker.image('prom/prometheus:v2.53.0').inside {
                         sh 'promtool check config config/prometheus/prometheus.yml'
                         sh 'promtool check rules config/prometheus/rules/alerts.yml'
-                        sh 'promtool check rules config/prometheus/rules/etl-alerts.yml'
                     }
                     docker.image('prom/alertmanager:v0.27.0').inside {
                         sh 'amtool check-config config/alertmanager/alertmanager.yml'

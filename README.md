@@ -1,12 +1,11 @@
 # Monitoring Server — setup and troubleshooting
 
-A complete, **free and open-source** monitoring stack for our company's main work:
-**running ETL from CRM to CRM on local servers**, plus the Dell infrastructure
-(3 servers, 2 Nginx proxies with a Keepalived VIP, PostgreSQL) underneath it.
+A complete, **free and open-source** monitoring stack for our current servers:
+**1 S3 server + 1 production server**, plus a monitoring VM.
 
 Everything runs on **your own Linux servers** with Docker Engine + Compose. No cloud accounts, no paid tiers.
 
-> Our core business is CRM → CRM ETL. See `docs/ETL-ARCHITECTURE.md` for the ETL-specific design.
+Adding another server later is automatic — see section 10.
 
 ---
 
@@ -15,14 +14,13 @@ Everything runs on **your own Linux servers** with Docker Engine + Compose. No c
 
 | Source | Agent | Port | What you learn |
 |---|---|---|---|
-| 3 Dell servers (storage + 2 prod) | `node_exporter` | 9100 | CPU, RAM, disk, disk I/O, network |
-| 2 Nginx proxies + Keepalived VIP | `nginx-prometheus-exporter` + `stub_status` | 9113 | Requests/sec, connections, proxy up/down |
-| PostgreSQL (metadata) | `postgres_exporter` | 9187 | DB up, connections, slow queries |
-| Dell iDRAC | Redfish or SNMP exporter | 9116 | Fans, PSU, temperatures, RAID |
-| Nginx access logs | Promtail → Loki | — | 5xx rate, p95 latency, error details |
-| Upload application | your counters | HTTP | `upload_bytes_total`, `upload_requests_total{status=...}` |
-| **CRM → CRM ETL jobs** (our main work) | `etl_exporter` (custom, Apache-2.0) | 9200 | Records loaded/failed, sync lag, queue depth, dead letter queue, retries |
-| **Source & target CRM APIs** | `blackbox_exporter` (Apache-2.0) | 9115 | Is each CRM reachable from our local server? |
+| S3/storage server | `node_exporter` | 9100 | CPU, RAM, disk, disk I/O, network |
+| Production server | `node_exporter` | 9100 | CPU, RAM, disk, disk I/O, network |
+| New servers you add | `node_exporter` (auto-installed) | 9100 | Same metrics, detected in 30 seconds |
+| Nginx proxies (optional, later) | `nginx-prometheus-exporter` + `stub_status` | 9113 | Requests/sec, connections, proxy up/down |
+| PostgreSQL (optional, later) | `postgres_exporter` | 9187 | DB up, connections, slow queries |
+| Dell iDRAC (optional, later) | Redfish or SNMP exporter | 9116 | Fans, PSU, temperatures, RAID |
+| Nginx access logs (optional) | Promtail → Loki | — | 5xx rate, p95 latency, error details |
 
 ### Data flow
 
@@ -45,7 +43,6 @@ Gitea ──push──▶ Woodpecker ──promtool check──▶ docker compos
 | Tool | License | Paid tier we avoid |
 |---|---|---|
 | Prometheus, Alertmanager, node_exporter, postgres_exporter, snmp_exporter | Apache-2.0 | — |
-| `prometheus_client` (our ETL exporter), blackbox_exporter | Apache-2.0 | — |
 | Grafana OSS | AGPL-3.0 | Grafana Cloud / Enterprise |
 | Loki, Promtail | AGPL-3.0 | Grafana Enterprise Logs |
 | nginx-prometheus-exporter | Apache-2.0 | NGINX Plus features |
@@ -121,7 +118,7 @@ The `node_exporter` systemd unit works unchanged on Ubuntu 20.04/22.04/24.04
 
 | Where | Script | What it does |
 |---|---|---|
-| Ubuntu Server | `bash setup-linux.sh` | Installs Docker/Ansible, generates local secrets, starts all 9 containers, validates configs, runs the demo alert test. |
+| Ubuntu Server | `bash setup-linux.sh` | Installs Docker/Ansible, generates local secrets, starts all 7 containers, validates configs, runs the demo alert test. |
 | Windows / OpenCode | `powershell -ExecutionPolicy Bypass -File .\run-opencode.ps1` | Downloads the official free `promtool`/`amtool` binaries and validates every config locally. Add `-StartLocal` to open a temporary Prometheus UI at `http://127.0.0.1:9090`. |
 | Windows / OpenCode | `start-demo.bat` | One click: starts mock exporter, Prometheus, Alertmanager and Grafana, then prints status and URLs. |
 
@@ -271,27 +268,25 @@ It stops node_exporter, waits 100 seconds, checks that `ServerDown` is firing in
 
 ---
 
-## 10. CRM → CRM ETL monitoring (our main use case)
+## 10. Automatic monitoring when you add a server
 
-The local server runs the ETL jobs. The `etl_exporter` reports what the jobs are
-doing, and free `blackbox_exporter` checks both CRM APIs.
+Current infrastructure: **1 S3 server + 1 production server + monitoring VM**.
+When you add another server, run ONE command on the monitoring host:
 
 ```bash
-cp etl_exporter/jobs.json.example etl_exporter/jobs.json
-nano etl_exporter/jobs.json            # your real jobs; NO passwords in this file
-# In config/prometheus/prometheus.yml uncomment the 'etl' job and the two
-# 'crm-*-probe' jobs, and put your real CRM health URLs in the targets.
-docker compose up -d
-curl http://127.0.0.1:9200/metrics | grep etl_
+bash scripts/add-server.sh prod-2 10.0.0.13 server production
 ```
 
-Dashboards: **07 - ETL Pipeline Overview** and **08 - CRM API Health**.
-ETL alerts (in `config/prometheus/rules/etl-alerts.yml`):
-`ETLJobStopped`, `ETLHighFailureRate`, `ETLSyncLagHigh`, `ETLQueueBacklog`,
-`ETLThroughputDrop`, `ETLDeadLetterQueueGrowing`, `ETLSourceCRMDown`,
-`ETLTargetCRMDown`, `ETLCRMAPIErrors`.
+That script:
+1. adds the server to `ansible/inventory.ini`,
+2. installs `node_exporter` on it with Ansible,
+3. writes `config/prometheus/targets/auto/prod-2.yml`.
 
-**CRM credentials never go in Git** — store tokens in OpenBao and let the ETL app read them at runtime. Full design: `docs/ETL-ARCHITECTURE.md`.
+Prometheus watches `targets/instances.yml` **and** `targets/auto/*.yml` using
+`file_sd_configs`. It picks up the new file within **30 seconds — no restart,
+no editing `prometheus.yml`**. Remove the file to stop monitoring a server.
+
+Dashboard **06 - Instances Overview** lists every server automatically.
 
 ---
 
@@ -306,7 +301,7 @@ The list of instances lives in `config/prometheus/targets/instances.yml`:
 ```yaml
 - targets: ["10.0.0.12:9100"]
   labels:
-    instance_name: dell-prod-1
+    instance_name: prod-2
     role: server
     function: application
 ```

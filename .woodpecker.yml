@@ -14,7 +14,6 @@ steps:
     commands:
       - promtool check config config/prometheus/prometheus.yml
       - promtool check rules config/prometheus/rules/alerts.yml
-      - promtool check rules config/prometheus/rules/etl-alerts.yml
 
   # ---- 2. Check Alertmanager config ----------------------------------------
   - name: validate-alertmanager

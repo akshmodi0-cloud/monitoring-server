@@ -38,15 +38,13 @@ set RULES=%ROOTNOBS%\config\prometheus\rules
 set DASHBOARDS=%ROOTNOBS%\config\grafana\provisioning\dashboards\json
 set RULES_FWD=%RULES:\=/%
 set DASH_FWD=%DASHBOARDS:\=/%
-set ETL_EXE=%ROOT%etl_exporter\etl_exporter.py
-
-powershell -NoProfile -Command "(Get-Content '%ROOT%demo\prometheus-local.yml' -Raw).Replace('REPLACE_RULES','%RULES_FWD%').Replace('REPLACE_ETL_RULES','%RULES_FWD%') | Set-Content '%T%\prometheus-local.yml'"
+powershell -NoProfile -Command "(Get-Content '%ROOT%demo\prometheus-local.yml' -Raw).Replace('REPLACE_RULES','%RULES_FWD%') | Set-Content '%T%\prometheus-local.yml'"
 powershell -NoProfile -Command "(Get-Content '%ROOT%demo\grafana-dashboards.yml' -Raw).Replace('REPLACE_DASHBOARDS','%DASH_FWD%') | Set-Content '%T%\grafana-prov\provisioning\dashboards\dashboards.yml'"
 copy /Y "%ROOT%demo\grafana-datasources.yml" "%T%\grafana-prov\provisioning\datasources\datasources.yml" >nul
 powershell -NoProfile -Command "(Get-Content '%ROOT%config\alertmanager\alertmanager.yml' -Raw).Replace('/run/secrets/smtp_password','%ROOTNOBS%/demo/smtp_password.demo') | Set-Content '%T%\alertmanager-local.yml'"
 
 echo.
-echo [1/5] Mock exporter on :9100
+echo [1/4] Mock exporter on :9100
 netstat -ano | findstr ":9100 " >nul
 if !errorlevel!==0 (
   echo       already listening - skipping
@@ -56,17 +54,7 @@ if !errorlevel!==0 (
 )
 
 echo.
-echo [2/5] ETL exporter on :9200 (CRM -^> CRM demo jobs)
-netstat -ano | findstr ":9200 " >nul
-if !errorlevel!==0 (
-  echo       already listening - skipping
-) else (
-  start "ETLExporter" /MIN /D "%ROOT%" python "%ETL_EXE%" --demo --port 9200
-  echo       started
-)
-
-echo.
-echo [3/5] Prometheus on :9090
+echo [2/4] Prometheus on :9090
 if not exist "%PROM%" (
   echo       MISSING %PROM% - run run-opencode.ps1 first
 ) else (
@@ -80,7 +68,7 @@ if not exist "%PROM%" (
 )
 
 echo.
-echo [4/5] Alertmanager on :19093
+echo [3/4] Alertmanager on :19093
 if not exist "%AM%" (
   echo       MISSING %AM% - run run-opencode.ps1 first
 ) else (
@@ -94,7 +82,7 @@ if not exist "%AM%" (
 )
 
 echo.
-echo [5/5] Grafana OSS on :3000
+echo [4/4] Grafana OSS on :3000
 if not exist "%GFEXE%" (
   echo       MISSING %GFEXE% - download Grafana OSS first
 ) else (
@@ -125,8 +113,6 @@ echo.
 echo ============ STATUS ============
 curl -s http://127.0.0.1:9100/metrics | findstr "node_network_receive_bytes_total" >nul
 if !errorlevel!==0 (echo mock exporter  : UP) else (echo mock exporter  : check manually)
-curl -s http://127.0.0.1:9200/metrics | findstr "etl_records_total" >nul
-if !errorlevel!==0 (echo ETL exporter   : UP) else (echo ETL exporter   : check manually)
 curl -s http://127.0.0.1:9090/-/healthy | findstr /I "healthy" >nul
 if !errorlevel!==0 (echo Prometheus     : UP) else (echo Prometheus     : check manually)
 curl -s http://127.0.0.1:19093/-/ready | findstr /I "OK" >nul
@@ -138,9 +124,7 @@ echo.
 echo ============ OPEN THESE ============
 echo   Prometheus   http://127.0.0.1:9090/alerts
 echo   Alertmanager http://127.0.0.1:19093/#/alerts
-echo   Grafana ETL  http://127.0.0.1:3000/d/etl-pipeline-overview   (admin / admin)
-echo   Grafana CRM  http://127.0.0.1:3000/d/crm-api-health
-echo   Grafana Inst http://127.0.0.1:3000/d/instances-overview
+echo   Grafana      http://127.0.0.1:3000/d/instances-overview   (admin / admin)
 echo.
 echo To stop everything:
 echo   taskkill /IM prometheus.exe /F ^& taskkill /IM alertmanager.exe /F ^& taskkill /IM grafana-server.exe /F ^& taskkill /IM python.exe /F

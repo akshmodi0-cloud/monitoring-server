@@ -16,7 +16,7 @@ class H(BaseHTTPRequestHandler):
             out.append("# TYPE %s %s" % (name, typ))
             out.append("%s%s %s" % (name, labels, value))
 
-        inst = 'instance="127.0.0.1:9100",job="node",name="dell-prod-1",role="server"'
+        inst = 'instance="127.0.0.1:9100",job="node",name="prod-1",role="server"'
         add("node_cpu_seconds_total", "cpu seconds", "counter",
             1000 + t * 0.85, '{mode="idle",%s}' % inst)
         add("node_memory_MemAvailable_bytes", "available memory", "gauge",
@@ -64,10 +64,10 @@ class H(BaseHTTPRequestHandler):
             '{instance="proxy-2:9113",job="nginx",name="proxy-2",role="proxy",vip="10.0.0.100"}')
         add("nginx_upstream_bytes_total", "bytes to backend", "counter",
             1_000_000_000 + t * 20_000,
-            '{proxy="proxy-1",backend="dell-storage",name="proxy-1",role="proxy"}')
+            '{proxy="proxy-1",backend="s3-storage",name="proxy-1",role="proxy"}')
         add("nginx_upstream_bytes_total", "bytes to backend", "counter",
             500_000_000 + t * 10_000,
-            '{proxy="proxy-2",backend="dell-prod-1",name="proxy-2",role="proxy"}')
+            '{proxy="proxy-2",backend="prod-1",name="proxy-2",role="proxy"}')
 
         body = "\n".join(out) + "\n"
         self.send_response(200)

@@ -1,11 +1,16 @@
 # Host the monitoring stack on your Dell servers
 
-This guide assumes:
-- 3 physical Dell servers: `dell-storage` (10.0.0.11), `dell-prod-1` (10.0.0.12), `dell-prod-2` (10.0.0.13)
-- 2 Nginx proxies: `proxy-1` (10.0.0.21), `proxy-2` (10.0.0.22), Keepalived VIP 10.0.0.100
+This guide assumes the CURRENT setup:
+- 1 S3/storage server: `s3-storage` (10.0.0.11)
+- 1 production server: `prod-1` (10.0.0.12)
+- 1 monitoring VM: `monitor` (10.0.0.10)
 - You want monitoring on **Ubuntu Server** (22.04 or 24.04)
 
 Replace every example IP with your real ones.
+
+**Adding a server later:** run `bash scripts/add-server.sh <name> <ip> <role> <function>`.
+It installs node_exporter and creates a Prometheus target file automatically.
+Prometheus detects it in 30 seconds — no config edit, no restart. See README §11.
 
 ---
 
@@ -53,7 +58,7 @@ Edit these files (use `nano`):
 bash setup-linux.sh
 ```
 
-It installs Docker Engine + Compose (NOT Docker Desktop), generates TLS certs and the htpasswd file, starts all 9 containers, validates all configs with `promtool`/`amtool`, and runs the synthetic alert test.
+It installs Docker Engine + Compose (NOT Docker Desktop), generates TLS certs and the htpasswd file, starts all 7 containers, validates all configs with `promtool`/`amtool`, and runs the synthetic alert test.
 
 Answer **yes** when it asks to add `grafana.lan`, `prometheus.lan`, `alertmanager.lan` to `/etc/hosts`. Add the same three entries to your laptop's hosts file pointing at `10.0.0.10`.
 

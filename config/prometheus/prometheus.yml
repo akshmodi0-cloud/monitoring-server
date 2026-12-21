@@ -12,9 +12,8 @@ global:
     site: dell-lab
 
 # -----------------------------------------------------------------------------
-# Alert rules live in separate files. The wildcard loads BOTH:
-#   alerts.yml     -> infrastructure / app rules (10)
-#   etl-alerts.yml -> CRM-to-CRM ETL rules (9)
+# Alert rules live in a separate file. The wildcard loads alerts.yml (10 rules).
+# Keeping rules in a file lets CI validate them before deploy.
 # -----------------------------------------------------------------------------
 rule_files:
   - /etc/prometheus/rules/*.yml
@@ -42,64 +41,23 @@ scrape_configs:
         labels:
           role: server
 
-  # ---- INSTANCES (file-based service discovery) ---------------------------
-  # WHY: add/remove instances in config/prometheus/targets/instances.yml
-  #       WITHOUT editing this file or restarting Prometheus.
-  # Uncomment this job on Ubuntu AFTER node_exporter is installed on the Dells.
-  # The "labelmap" copies instance_name/role/function onto every metric.
-  #
-  #  - job_name: instances
-  #    file_sd_configs:
-  #      - files:
-  #          - /etc/prometheus/targets/instances.yml
-  #        refresh_interval: 30s
-  #    relabel_configs:
-  #      - source_labels: [instance_name]
-  #        target_label: instance
-  #      - action: labelmap
-  #        regex: role|function|os
-
-  # ---- ETL exporter (CRM -> CRM jobs) on the LOCAL server -----------------
-  # Uncomment after starting etl_exporter (it listens on :9200).
-  #  - job_name: etl
-  #    static_configs:
-  #      - targets: ["etl-exporter:9200"]
-  #        labels:
-  #          role: etl
-
-  # ---- CRM API probes via FREE blackbox_exporter (Apache-2.0) --------------
-  # Replace the example URLs with your real CRM health/login endpoints.
-  #  - job_name: crm-source-probe
-  #    metrics_path: /probe
-  #    params:
-  #      module: [http_2xx]
-  #    static_configs:
-  #      - targets: ["https://your-source-crm.example.com/health"]
-  #        labels:
-  #          system: source_crm
-  #    relabel_configs:
-  #      - source_labels: [__address__]
-  #        target_label: __param_target
-  #      - source_labels: [__param_target]
-  #        target_label: instance
-  #      - target_label: __address__
-  #        replacement: blackbox-exporter:9115
-  #
-  #  - job_name: crm-target-probe
-  #    metrics_path: /probe
-  #    params:
-  #      module: [http_2xx]
-  #    static_configs:
-  #      - targets: ["https://your-target-crm.example.com/health"]
-  #        labels:
-  #          system: target_crm
-  #    relabel_configs:
-  #      - source_labels: [__address__]
-  #        target_label: __param_target
-  #      - source_labels: [__param_target]
-  #        target_label: instance
-  #      - target_label: __address__
-  #        replacement: blackbox-exporter:9115
+  # ---- INSTANCES (file-based service discovery = AUTOMATIC) ---------------
+  # WHY: Prometheus watches TWO places:
+  #        targets/instances.yml    -> the base servers (S3 + production)
+  #        targets/auto/*.yml       -> one file per NEW server
+  #      scripts/add-server.sh writes a file there, and within 30 seconds
+  #      Prometheus starts scraping it. NO edit here, NO restart.
+  - job_name: instances
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/instances.yml
+          - /etc/prometheus/targets/auto/*.yml
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [instance_name]
+        target_label: instance
+      - action: labelmap
+        regex: role|function|os
 
   # ---- Promtail exposes counters it builds from log lines ----
   # This is how the "proxy 5xx rate high" alert gets its metric.
@@ -122,35 +80,23 @@ scrape_configs:
   #          role: logs
 
 # =============================================================================
-# AFTER Phase 5 installs node_exporter on the real machines, add them here.
-# Replace the example names with real IPs or DNS names reachable from the
-# monitoring host. Keep the commented lines until those agents really exist,
-# otherwise you will see red DOWN targets and wonder why.
+# OPTIONAL extra exporters (uncomment ONLY when the real agent exists):
 #
-#  - job_name: node
-#    static_configs:
-#      - targets:
-#          - "dell-storage:9100"
-#          - "dell-prod-1:9100"
-#          - "dell-prod-2:9100"
-#        labels:
-#          role: server
-#
-#  # Needs Nginx stub_status + nginx-prometheus-exporter on both proxies.
+#  # Nginx, if you add proxies later (Apache-2.0 nginx-prometheus-exporter).
 #  - job_name: nginx
 #    static_configs:
 #      - targets: ["proxy-1:9113", "proxy-2:9113"]
 #        labels:
 #          role: proxy
 #
-#  # Needs postgres_exporter running next to PostgreSQL.
+#  # PostgreSQL, if you add a database later (Apache-2.0 postgres_exporter).
 #  - job_name: postgres
 #    static_configs:
-#      - targets: ["dell-storage:9187"]
+#      - targets: ["s3-storage:9187"]
 #        labels:
 #          role: database
 #
-#  # Needs an open-source Redfish/SNMP exporter for iDRAC hardware health.
+#  # Dell iDRAC hardware (free Redfish/SNMP exporter).
 #  - job_name: idrac
 #    static_configs:
 #      - targets: ["idrac-exporter:9116"]

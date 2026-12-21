@@ -1,0 +1,4 @@
+# Placeholder so the wildcard targets/auto/*.yml always matches a real file.
+# An empty list means "no extra servers yet".
+# scripts/add-server.sh creates one file per new server next to this one.
+[]
